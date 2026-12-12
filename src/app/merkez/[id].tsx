@@ -5,15 +5,16 @@ import { useApp, useTheme } from '../../state/AppContext';
 import { getResort } from '../../data/resorts';
 import { Button, Card, H2, Row, Screen, Stat, StatusPill, T } from '../../components/ui';
 import { WeatherMiniCard } from '../../components/WeatherParts';
+import { ResortHero } from '../../components/ResortHero';
+import { LivePanel } from '../../components/LivePanel';
 import { LIFT_TYPE as LIFT_LABEL } from '../../components/DetailSheets';
-import { snowDepthOf } from '../../lib/weather';
 import { useResortWeather } from '../../hooks/useResortWeather';
 import { REPORT_FADE_MS, REPORT_META, useReports } from '../../hooks/useReports';
 import { useNow } from '../../hooks/useNow';
 import { useLiveStatus } from '../../hooks/useLiveStatus';
 
 import { resortStatus } from '../../lib/resortStatus';
-import { formatClock, liftIsOpen, pisteIsOpen, poiOpen, timeAgo } from '../../lib/hours';
+import { formatClock, poiOpen, timeAgo } from '../../lib/hours';
 import { difficultyShort, FOOD_TYPES, poiMeta } from '../../theme/colors';
 import { DIFFICULTY_ORDER } from '../../lib/routing';
 import type { ReportKind } from '../../types';
@@ -28,19 +29,17 @@ export default function MerkezScreen() {
   useLiveStatus(resort);
   const { reports, add, confirm } = useReports(resort.id);
   const st = resortStatus(resort, now);
-  const snowDepth = snowDepthOf(resort, data);
   const isFav = settings.favoriteResortId === resort.id;
 
   const pistes = [...st.allPistes].sort((a, b) => DIFFICULTY_ORDER.indexOf(a.difficulty) - DIFFICULTY_ORDER.indexOf(b.difficulty));
   const food = resort.map.pois.filter((p) => FOOD_TYPES.includes(p.type));
+  const totalKm = pistes.reduce((a, p) => a + p.lengthM, 0) / 1000;
 
   return (
     <Screen edges={[]}>
       <Stack.Screen options={{ title: resort.name }} />
-      <View>
-        <T muted>{resort.city} · {resort.baseAlt}–{resort.summitAlt} m</T>
-        <T>{resort.description}</T>
-      </View>
+      <ResortHero resort={resort} weather={data} kicker="Kayak merkezi" />
+      <T>{resort.description}</T>
       <Row gap={8}>
         <Button
           icon="🗺️"
@@ -51,16 +50,19 @@ export default function MerkezScreen() {
           }}
           style={{ flex: 1 }}
         />
-        <Button variant={isFav ? 'success' : 'secondary'} icon={isFav ? '⭐' : '☆'} title={isFav ? 'Favori' : 'Favori yap'} onPress={() => updateSettings({ favoriteResortId: resort.id })} />
+        <Button variant={isFav ? 'success' : 'secondary'} icon={isFav ? '★' : '☆'} title={isFav ? 'Favori' : 'Favori yap'} onPress={() => updateSettings({ favoriteResortId: resort.id })} />
       </Row>
+
+      <H2>📡 Canlı durum</H2>
+      <LivePanel resort={resort} />
 
       <WeatherMiniCard resort={resort} weather={data} />
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Stat icon="❄️" label="Kar kalınlığı" value={snowDepth ?? '—'} unit={snowDepth != null ? 'cm' : 'veri yok'} />
-        <Stat icon="⛷️" label="Açık pist" value={`${st.openPistes.length}/${st.allPistes.length}`} unit={`${st.openKm.toFixed(1)} km`} />
-        <Stat icon="⏳" label="Ort. kuyruk" value={st.avgQueue ?? '—'} unit={st.avgQueue != null ? 'dk' : 'bildirim yok'} />
-        <Stat icon="🍽️" label="Açık restoran" value={`${st.openFood.length}/${st.food.length}`} />
+        <Stat icon="⛷️" label="Pist (OSM)" value={pistes.length} unit={`${totalKm.toFixed(1)} km`} />
+        <Stat icon="🚡" label="Lift (OSM)" value={resort.map.lifts.length} />
+        <Stat icon="⏳" label="Kuyruk" value={st.avgQueue ?? '—'} unit={st.avgQueue != null ? 'dk' : 'bildirim yok'} />
+        <Stat icon="🍽️" label="Yemek yeri" value={food.length} />
       </View>
 
       {/* Tek dokunuşla durum bildirimi */}
@@ -101,17 +103,18 @@ export default function MerkezScreen() {
       </Card>
 
       <H2>⛷️ Pistler</H2>
+      <T muted size={14}>Liste OpenStreetMap'ten. Açık/kapalı durumu için yukarıdaki resmî rozete bak; burada yalnızca kayakçıların bildirdiği kapanmalar işaretlenir.</T>
       <Card>
         {pistes.map((p) => {
-          const open = pisteIsOpen(p, resort, now);
+          const open = !p.closedReason;
           return (
             <Row key={p.id} style={{ minHeight: 48 }}>
               <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: open ? diffColors[p.difficulty] : c.closed }} />
               <View style={{ flex: 1 }}>
                 <T bold style={{ textDecorationLine: open ? 'none' : 'line-through', color: open ? c.text : c.closed }}>{p.name}</T>
-                <T muted size={13}>{difficultyShort[p.difficulty]} · {(p.lengthM / 1000).toFixed(1)} km{!open && p.closedReason ? ` · ${p.closedReason}` : ''} · {formatClock(p.updatedAt)}</T>
+                <T muted size={13}>{difficultyShort[p.difficulty]} · {(p.lengthM / 1000).toFixed(1)} km{!open && p.closedReason ? ` · ${p.closedReason}` : ''}</T>
               </View>
-              <StatusPill state={open ? 'open' : 'closed'} />
+              {!open && <StatusPill state="closed" label="Kapalı bildirildi" />}
             </Row>
           );
         })}
@@ -120,17 +123,17 @@ export default function MerkezScreen() {
       <H2>🚡 Liftler</H2>
       <Card>
         {resort.map.lifts.map((l) => {
-          const open = liftIsOpen(l, resort, now);
+          const open = !l.closedReason;
           return (
             <Row key={l.id} style={{ minHeight: 48 }}>
               <View style={{ flex: 1 }}>
                 <T bold style={{ textDecorationLine: open ? 'none' : 'line-through', color: open ? c.text : c.closed }}>{l.name}</T>
-                <T muted size={13}>{open ? `${LIFT_LABEL[l.type]} · ${l.rideMin} dk yolculuk` : l.closedReason ?? `Çalışma: ${resort.liftOpen}–${resort.liftClose}`}</T>
+                <T muted size={13}>{open ? `${LIFT_LABEL[l.type]} · ~${l.rideMin} dk yolculuk` : l.closedReason}</T>
               </View>
               {open && typeof l.queueMin === 'number' && (
                 <T bold size={18} style={{ color: l.queueMin > 10 ? c.danger : l.queueMin > 5 ? c.warning : c.success }}>{l.queueMin} dk</T>
               )}
-              <StatusPill state={open ? 'open' : 'closed'} />
+              {!open && <StatusPill state="closed" label="Kapalı bildirildi" />}
             </Row>
           );
         })}
@@ -155,7 +158,7 @@ export default function MerkezScreen() {
       </Card>
 
       <T muted size={13}>
-        Pist, lift ve mekân verisi © OpenStreetMap katkıcıları (ODbL). Lift saatleri genel sezon saatleridir; kuyruk ve kar bilgisi canlı veri ya da kullanıcı bildirimiyle gelir.
+        Pist, lift ve mekân verisi © OpenStreetMap katkıcıları (ODbL). Hava ve kar kalınlığı Open-Meteo (canlı, 10 dk'da bir). Açık pist/lift sayısı resmî rozetten gelir; kuyruk ve kapanma bilgisi kullanıcı bildirimidir.
       </T>
     </Screen>
   );

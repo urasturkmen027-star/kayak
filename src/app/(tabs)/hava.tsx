@@ -9,6 +9,7 @@ import { clothingAdvice, weatherIcon, weatherText, type AltitudeWeather } from '
 import { windDirectionLabel } from '../../lib/geo';
 import { formatClock, formatDuration, minutesUntilPistesClose } from '../../lib/hours';
 import { useNow } from '../../hooks/useNow';
+import { ResortHero } from '../../components/ResortHero';
 
 const DAYS = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 
@@ -38,6 +39,8 @@ export default function HavaScreen() {
         ))}
       </ChipRow>
 
+      <ResortHero resort={resort} weather={data} kicker="Canlı dağ havası" />
+
       {data?.sample && (
         <Card style={{ borderColor: c.warning }}>
           <T bold style={{ color: c.warning }}>📴 İnternet yok: örnek hava verisi gösteriliyor</T>
@@ -64,7 +67,7 @@ export default function HavaScreen() {
               <Detail label="Görüş" value={data.summit.current.visibility >= 10000 ? '10+ km' : `${(data.summit.current.visibility / 1000).toFixed(1)} km`} />
               <Detail label="Bulut" value={`%${Math.round(data.summit.current.cloud)}`} />
             </View>
-            <T muted size={13}>Kaynak: Open-Meteo · {formatClock(data.fetchedAt)} · Zirve {resort.summitAlt} m, etek {resort.baseAlt} m</T>
+            <T muted size={13}>Kaynak: Open-Meteo · {formatClock(data.fetchedAt)} (10 dk'da bir otomatik yenilenir) · Zirve {resort.summitAlt} m, etek {resort.baseAlt} m</T>
           </Card>
 
           {today && (

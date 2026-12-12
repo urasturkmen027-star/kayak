@@ -317,7 +317,7 @@ function localHourKey(d: Date): string {
 }
 
 const CACHE_KEY = (id: string) => `weather:${id}`;
-const CACHE_MS = 20 * 60 * 1000; // pil ve veri tasarrufu için 20 dk önbellek
+const CACHE_MS = 10 * 60 * 1000; // Open-Meteo verisi 15 dk aralıkla güncellenir; 10 dk önbellek yeterli
 
 export async function getResortWeather(resort: Resort, opts: { force?: boolean } = {}): Promise<ResortWeather> {
   const cachedRaw = await AsyncStorage.getItem(CACHE_KEY(resort.id)).catch(() => null);

@@ -19,43 +19,44 @@ export interface Palette {
   tabBar: string;
 }
 
-// Kar beyazı + buz mavisi, güneşte okunabilir yüksek kontrast
+// Pist tabelası paleti: gece lacivert mürekkep, buzul beyazı zemin, işaret direği turuncusu,
+// ladin yeşili. Güneşte okunabilir yüksek kontrast korunur.
 export const light: Palette = {
-  bg: '#F4F9FC',
+  bg: '#EEF3F6', // buzul
   surface: '#FFFFFF',
-  surfaceAlt: '#E3F1FA',
-  text: '#0B1D2A',
-  textMuted: '#3E5566',
-  border: '#B9D3E3',
-  primary: '#0B63B6',
+  surfaceAlt: '#E1EAF0',
+  text: '#0F2A3D', // gece lacivert
+  textMuted: '#4A6273',
+  border: '#C9D6DE',
+  primary: '#0F2A3D', // tabela gibi: koyu zemin, beyaz yazı
   primaryText: '#FFFFFF',
-  accent: '#00A3D9',
-  success: '#0E8A3E',
+  accent: '#E8590C', // işaret direği turuncusu (canlı, dikkat)
+  success: '#1E6B4C', // ladin
   danger: '#C62828',
-  warning: '#E06A00',
+  warning: '#C25400',
   closed: '#8A9AA6',
-  mapBg: '#EAF4FA',
+  mapBg: '#EEF3F6',
   mapSnow: '#FFFFFF',
   tabBar: '#FFFFFF',
 };
 
 export const dark: Palette = {
-  bg: '#07131C',
-  surface: '#0F2230',
-  surfaceAlt: '#16324A',
-  text: '#F2F8FC',
-  textMuted: '#A9C2D3',
-  border: '#28485F',
-  primary: '#4FB3FF',
-  primaryText: '#04121C',
-  accent: '#5FD4FF',
-  success: '#3DDC84',
+  bg: '#0C1F2C',
+  surface: '#13293A',
+  surfaceAlt: '#1B3549',
+  text: '#EEF3F6',
+  textMuted: '#9DB3C2',
+  border: '#2A4558',
+  primary: '#EEF3F6',
+  primaryText: '#0C1F2C',
+  accent: '#FF7A2E',
+  success: '#4CC38A',
   danger: '#FF6B6B',
   warning: '#FFA94D',
   closed: '#5C6F7C',
-  mapBg: '#0C1E2B',
-  mapSnow: '#1A3347',
-  tabBar: '#0B1A25',
+  mapBg: '#0F2433',
+  mapSnow: '#16303F',
+  tabBar: '#0F2433',
 };
 
 export const difficultyColor: Record<Difficulty, string> = {

@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useTheme } from '../state/AppContext';
+import { F } from '../theme/fonts';
 
 export const TOUCH = 52;
 
@@ -48,18 +49,18 @@ export function Screen({
 
 export function H1({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const { c } = useTheme();
-  return <Text style={[{ fontSize: 28, fontWeight: '800', color: c.text }, style]}>{children}</Text>;
+  return <Text style={[{ fontSize: 40, lineHeight: 42, fontFamily: F.display, color: c.text, letterSpacing: -0.3 }, style]}>{children}</Text>;
 }
 
 export function H2({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const { c } = useTheme();
-  return <Text style={[{ fontSize: 20, fontWeight: '800', color: c.text }, style]}>{children}</Text>;
+  return <Text style={[{ fontSize: 26, lineHeight: 30, fontFamily: F.title, color: c.text, marginTop: 6 }, style]}>{children}</Text>;
 }
 
 export function T({ children, muted, bold, size = 16, style, numberOfLines }: { children: React.ReactNode; muted?: boolean; bold?: boolean; size?: number; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
   const { c } = useTheme();
   return (
-    <Text numberOfLines={numberOfLines} style={[{ fontSize: size, color: muted ? c.textMuted : c.text, fontWeight: bold ? '700' : '400' }, style]}>
+    <Text numberOfLines={numberOfLines} style={[{ fontSize: size, lineHeight: Math.round(size * 1.38), color: muted ? c.textMuted : c.text, fontFamily: bold ? F.bodyBold : F.body }, style]}>
       {children}
     </Text>
   );
@@ -67,7 +68,7 @@ export function T({ children, muted, bold, size = 16, style, numberOfLines }: { 
 
 export function Card({ children, style, onPress, accessibilityLabel }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; accessibilityLabel?: string }) {
   const { c } = useTheme();
-  const st = [{ backgroundColor: c.surface, borderRadius: 18, padding: 16, borderWidth: 1.5, borderColor: c.border, gap: 8 }, style];
+  const st = [{ backgroundColor: c.surface, borderRadius: 10, padding: 16, borderWidth: 1, borderColor: c.border, gap: 8 }, style];
   if (onPress)
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [st, pressed && { opacity: 0.8 }]}>
@@ -113,7 +114,7 @@ export function Button({
         {
           minHeight: small ? 44 : TOUCH + 4,
           paddingHorizontal: small ? 14 : 20,
-          borderRadius: 16,
+          borderRadius: 10,
           backgroundColor: bg,
           alignItems: 'center',
           justifyContent: 'center',
@@ -127,7 +128,7 @@ export function Button({
       ]}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon ? <Text style={{ fontSize: small ? 18 : 22 }}>{icon}</Text> : null}
-      <Text style={{ color: fg, fontSize: small ? 15 : 18, fontWeight: '800' }}>{title}</Text>
+      <Text style={{ color: fg, fontSize: small ? 18 : 22, fontFamily: F.title, letterSpacing: 0.2 }}>{title}</Text>
     </Pressable>
   );
 }
@@ -143,8 +144,8 @@ export function Chip({ label, active, onPress, color, icon }: { label: string; a
       style={({ pressed }) => ({
         minHeight: 44,
         paddingHorizontal: 14,
-        borderRadius: 22,
-        borderWidth: 2,
+        borderRadius: 8,
+        borderWidth: 1.5,
         borderColor: active ? col : c.border,
         backgroundColor: active ? col : c.surface,
         flexDirection: 'row',
@@ -154,7 +155,7 @@ export function Chip({ label, active, onPress, color, icon }: { label: string; a
       })}
     >
       {icon ? <Text style={{ fontSize: 16 }}>{icon}</Text> : null}
-      <Text style={{ color: active ? '#fff' : c.text, fontWeight: '700', fontSize: 15 }}>{label}</Text>
+      <Text style={{ color: active ? (color ? '#fff' : c.primaryText) : c.text, fontFamily: F.title, fontSize: 18 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -174,14 +175,14 @@ export function Row({ children, style, gap = 10 }: { children: React.ReactNode; 
 export function Stat({ label, value, unit, icon, style }: { label: string; value: string | number; unit?: string; icon?: string; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
   return (
-    <View style={[{ flex: 1, minWidth: 140, backgroundColor: c.surface, borderRadius: 16, padding: 14, borderWidth: 1.5, borderColor: c.border }, style]}>
-      <Text style={{ color: c.textMuted, fontSize: 14, fontWeight: '700' }}>
+    <View style={[{ flex: 1, minWidth: 140, backgroundColor: c.surface, borderRadius: 10, padding: 14, borderWidth: 1, borderColor: c.border }, style]}>
+      <Text style={{ color: c.textMuted, fontSize: 15, fontFamily: F.bodyBold }}>
         {icon ? icon + ' ' : ''}
         {label}
       </Text>
-      <Text style={{ color: c.text, fontSize: 30, fontWeight: '900', marginTop: 2 }}>
+      <Text style={{ color: c.text, fontSize: 40, lineHeight: 44, fontFamily: F.display, marginTop: 2 }}>
         {value}
-        {unit ? <Text style={{ fontSize: 16, fontWeight: '700', color: c.textMuted }}> {unit}</Text> : null}
+        {unit ? <Text style={{ fontSize: 18, fontFamily: F.label, color: c.textMuted }}> {unit}</Text> : null}
       </Text>
     </View>
   );
@@ -192,8 +193,8 @@ export function StatusPill({ state, label }: { state: 'open' | 'closing_soon' | 
   const bg = state === 'open' ? c.success : state === 'closing_soon' ? c.warning : c.danger;
   const text = label ?? (state === 'open' ? 'Açık' : state === 'closing_soon' ? 'Yakında kapanıyor' : 'Kapalı');
   return (
-    <View style={{ backgroundColor: bg, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' }}>
-      <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{text}</Text>
+    <View style={{ backgroundColor: bg, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 3, alignSelf: 'flex-start' }}>
+      <Text style={{ color: '#fff', fontFamily: F.title, fontSize: 16 }}>{text}</Text>
     </View>
   );
 }
@@ -231,7 +232,7 @@ export function Toggle({ label, value, onChange, description }: { label: string;
 export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 4, gap: 4 }}>
+    <View style={{ flexDirection: 'row', backgroundColor: c.surfaceAlt, borderRadius: 10, padding: 4, gap: 4 }}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -240,9 +241,9 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(o.value)}
-            style={{ flex: 1, minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? c.primary : 'transparent' }}
+            style={{ flex: 1, minHeight: 46, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? c.primary : 'transparent' }}
           >
-            <Text style={{ fontWeight: '800', fontSize: 15, color: active ? c.primaryText : c.text }}>{o.label}</Text>
+            <Text style={{ fontFamily: F.title, fontSize: 18, color: active ? c.primaryText : c.text }}>{o.label}</Text>
           </Pressable>
         );
       })}

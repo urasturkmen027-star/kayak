@@ -8,6 +8,8 @@ import { GroupProvider } from '../state/GroupContext';
 import { registerBackgroundWeather } from '../tasks/background';
 import { initNotifications } from '../services/notifications';
 import { DialogHost } from '../components/DialogHost';
+import { useFonts } from 'expo-font';
+import { FONT_ASSETS, F } from '../theme/fonts';
 
 function RootStack() {
   const { palette, isDark, profile, settings } = useApp();
@@ -23,7 +25,8 @@ function RootStack() {
         screenOptions={{
           headerStyle: { backgroundColor: palette.surface },
           headerTintColor: palette.text,
-          headerTitleStyle: { fontWeight: '800' },
+          headerTitleStyle: { fontFamily: F.title, fontSize: 22 },
+          headerShadowVisible: false,
           contentStyle: { backgroundColor: palette.bg },
           headerBackTitle: 'Geri',
         }}
@@ -41,6 +44,9 @@ function RootStack() {
 }
 
 export default function RootLayout() {
+  // Yazı tipleri yüklenemezse (ör. çevrimdışı web) sistem fontuyla devam edilir
+  const [loaded, error] = useFonts(FONT_ASSETS);
+  if (!loaded && !error) return null;
   return (
     <SafeAreaProvider>
       <AppProvider>

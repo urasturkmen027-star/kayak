@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, View } from 'react-native';
 import { useApp } from '../../state/AppContext';
 import { BatteryBanner } from '../../components/BatteryBanner';
+import { F } from '../../theme/fonts';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -31,10 +32,10 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: palette.primary,
+        tabBarActiveTintColor: palette.accent,
         tabBarInactiveTintColor: palette.textMuted,
-        tabBarStyle: { backgroundColor: palette.tabBar, borderTopColor: palette.border, borderTopWidth: 1.5, height: 72, paddingTop: 6 },
-        tabBarLabelStyle: { fontSize: 13, fontWeight: '800' },
+        tabBarStyle: { backgroundColor: palette.tabBar, borderTopColor: palette.border, borderTopWidth: 1, height: 74, paddingTop: 6 },
+        tabBarLabelStyle: { fontSize: 15, fontFamily: F.title, letterSpacing: 0.2 },
       }}
     >
       {TABS.map((t) => (

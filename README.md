@@ -59,3 +59,10 @@ tests/            node:test birim testleri
 > **Gerçek veri:** Pist, lift ve mekânlar OpenStreetMap'ten (© OpenStreetMap katkıcıları, ODbL), rakımlar AWS Terrain Tiles'tan alınır. Güncellemek için `npm run osm:import` (bkz. `scripts/osm-import.mjs`).
 > OSM'de olmayan bilgiler uydurulmaz: menü, fiyat, puan, yorum ve fotoğraf yoktur; mekân saatleri yalnızca OSM'de girilmişse gösterilir.
 > Kuyruk ve kar kalınlığı yalnızca canlı kaynaktan gelir (kullanıcı bildirimi, `EXPO_PUBLIC_STATUS_API_URL`, Open-Meteo). Lift saatleri genel sezon saatleridir (09:00–16:30) ve uygulamada böyle belirtilir.
+
+## Fotoğraflar ve canlı kaynaklar
+
+- Merkez fotoğrafları Wikimedia Commons'tan, özgür lisanslı (CC BY / CC BY-SA / CC0). Fotoğrafçı ve lisans her fotoğrafın üzerinde yazar; ayrıntı `src/data/photos.ts`.
+- Hava, sıcaklık ve kar kalınlığı: Open-Meteo, ekran açıkken 10 dakikada bir ve uygulamaya dönüldüğünde yenilenir.
+- Açık pist/lift ve ölçülen kar: kayakmerkezleri.com.tr'nin ücretsiz resmî rozeti (logo ve bağlantısıyla birlikte, kurallarına uygun). Ilgaz için rozet yok.
+- uludaginfo.com gibi sitelerin içeriği kopyalanmaz (kullanım şartları izin vermiyor); bunun yerine webcam, lift, skipass ve haber sayfalarına doğrudan bağlantı verilir.
