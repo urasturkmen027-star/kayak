@@ -1,9 +1,11 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useApp, useTheme } from '../../state/AppContext';
 import { LESSONS } from '../../data/lessons';
+import { LESSON_VIDEOS } from '../../data/lessonVideos';
+import { LessonVideoPlayer } from '../../components/LessonVideoPlayer';
 import { Button, Card, EmptyState, H2, Row, Screen, T } from '../../components/ui';
 import { badgeById, earnedBadgeIds } from '../../lib/badges';
 import { LEVEL_LABEL } from '../../lib/routing';
@@ -21,6 +23,7 @@ export default function DersScreen() {
       </Screen>
     );
   const done = completedLessons.includes(lesson.id);
+  const video = LESSON_VIDEOS[lesson.id];
   const idx = LESSONS.filter((l) => l.level === lesson.level).findIndex((l) => l.id === lesson.id);
   const nextLesson = LESSONS.filter((l) => l.level === lesson.level)[idx + 1];
 
@@ -37,19 +40,17 @@ export default function DersScreen() {
       <Stack.Screen options={{ title: lesson.title }} />
       <T muted bold>{LEVEL_LABEL[lesson.level]} · {idx + 1}. ders · ⏱️ {lesson.minutes} dk</T>
 
-      {/* Kısa video alanı */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Ders videosunu aç"
+      {/* Ders videosu: uygulama içinde çizilen animasyon */}
+      {video ? (
+        <LessonVideoPlayer key={lesson.id} video={video} title={lesson.title} />
+      ) : null}
+      <Button
+        small
+        variant="ghost"
+        icon="🎥"
+        title="Eğitmen videolarını YouTube'da ara"
         onPress={() => WebBrowser.openBrowserAsync(`https://www.youtube.com/results?search_query=${encodeURIComponent(lesson.videoQuery)}`)}
-        style={({ pressed }) => ({ height: 200, borderRadius: 20, backgroundColor: '#0B1D2A', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1, gap: 8 })}
-      >
-        <T size={56}>{lesson.icon}</T>
-        <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center', position: 'absolute' }}>
-          <T size={32} style={{ color: '#0B1D2A', marginLeft: 6 }}>▶</T>
-        </View>
-        <T bold style={{ color: '#fff', position: 'absolute', bottom: 12 }}>Kısa video · dokun ve izle</T>
-      </Pressable>
+      />
 
       <T size={17}>{lesson.summary}</T>
 

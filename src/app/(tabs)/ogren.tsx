@@ -8,6 +8,9 @@ import { badgeProgress, earnedBadgeIds, levelComplete, levelLessons } from '../.
 import { LEVEL_LABEL, LEVEL_MAX } from '../../lib/routing';
 import { difficultyShort } from '../../theme/colors';
 import type { Level } from '../../types';
+import { LESSON_VIDEOS, videoDuration } from '../../data/lessonVideos';
+
+const fmtDur = (s: number) => { const r = Math.round(s); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`; };
 
 const NEXT: Record<Level, Level | null> = { baslangic: 'orta', orta: 'ileri', ileri: null };
 
@@ -62,7 +65,7 @@ export default function OgrenScreen() {
               <View style={{ flex: 1 }}>
                 <T bold size={18}>{i + 1}. {l.title}</T>
                 <T muted size={14} numberOfLines={2}>{l.summary}</T>
-                <T muted size={13}>⏱️ {l.minutes} dk{l.badge ? ' · 🏅 rozet' : ''}</T>
+                <T muted size={13}>{LESSON_VIDEOS[l.id] ? `▶ ${fmtDur(videoDuration(LESSON_VIDEOS[l.id]))} video · ` : ''}⏱️ {l.minutes} dk{l.badge ? ' · 🏅 rozet' : ''}</T>
               </View>
               <T size={24} muted>›</T>
             </Row>
