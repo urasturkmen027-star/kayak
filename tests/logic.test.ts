@@ -120,3 +120,17 @@ test('takip: inişler ve liftler otomatik algılanır, pistler eşleşir', () =>
   assert.ok(matched.length >= 3, 'pist eşleşmesi');
   assert.ok(matched.some((s) => s.pisteId === 'p7'));
 });
+
+import { earnedBadgeIds } from '../src/lib/badges';
+
+test('rozetler: dersler ve takip istatistiklerinden', () => {
+  const r = getResort('uludag');
+  const pts = simulateTrack(r, 5, Date.now() - 4 * 3600000);
+  const day = buildSkiDay(r, pts, pts[0].t, pts[pts.length - 1].t);
+  const b = earnedBadgeIds(['kar-sapani', 'ekipman', 'dusme-kalkma', 'durma', 'ilk-donus'], [day]);
+  assert.ok(b.has('ilk-kar-sapani'));
+  assert.ok(b.has('baslangic-mezunu'));
+  assert.ok(b.has('ilk-gun'));
+  assert.ok(b.has('bin-metre'), 'demo günü 1000 m+ iniş içermeli');
+  assert.ok(!b.has('100-km'));
+});
