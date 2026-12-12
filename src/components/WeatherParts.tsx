@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import type { Resort } from '../types';
 import { weatherIcon, weatherText, type ResortWeather, type WeatherWarning } from '../lib/weather';
-import { useTheme } from '../state/AppContext';
+import { useApp, useTheme } from '../state/AppContext';
 import { Card, Row, T } from './ui';
 
 export function scoreColor(s: number): string {
@@ -38,6 +38,8 @@ export function WarningCard({ w }: { w: WeatherWarning }) {
 /** Ana ekrandaki küçük favori merkez hava kartı */
 export function WeatherMiniCard({ resort, weather }: { resort: Resort; weather: ResortWeather | null }) {
   const { c } = useTheme();
+  const { settings } = useApp();
+  const fav = settings.favoriteResortId === resort.id;
   if (!weather)
     return (
       <Card>
@@ -50,7 +52,7 @@ export function WeatherMiniCard({ resort, weather }: { resort: Resort; weather: 
     <Card onPress={() => router.navigate('/hava')} accessibilityLabel={`${resort.name} hava özeti`} style={{ backgroundColor: c.surfaceAlt }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <T bold size={14} muted>⭐ {resort.name} · Zirve</T>
+          <T bold size={14} muted>{fav ? '⭐ ' : ''}{resort.name} · Zirve</T>
           <Row gap={8}>
             <T bold size={40}>{Math.round(cur.temp)}°</T>
             <T size={34}>{weatherIcon(cur.code, cur.isDay)}</T>

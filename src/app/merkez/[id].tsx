@@ -1,11 +1,149 @@
 import React from 'react';
-import { Screen, H1, T } from '../../components/ui';
+import { Pressable, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useApp, useTheme } from '../../state/AppContext';
+import { getResort } from '../../data/resorts';
+import { Button, Card, H2, Row, Screen, Stat, StatusPill, T } from '../../components/ui';
+import { WeatherMiniCard } from '../../components/WeatherParts';
+import { useResortWeather } from '../../hooks/useResortWeather';
+import { REPORT_FADE_MS, REPORT_META, useReports } from '../../hooks/useReports';
+import { useNow } from '../../hooks/useNow';
+import { resortStatus } from '../../lib/resortStatus';
+import { formatClock, liftIsOpen, pisteIsOpen, poiOpen, timeAgo } from '../../lib/hours';
+import { difficultyShort, FOOD_TYPES, poiMeta } from '../../theme/colors';
+import { DIFFICULTY_ORDER } from '../../lib/routing';
+import type { ReportKind } from '../../types';
 
-export default function Page() {
+export default function MerkezScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const resort = getResort(id);
+  const { settings, updateSettings } = useApp();
+  const { c, diffColors } = useTheme();
+  const now = useNow(30000);
+  const { data } = useResortWeather(resort);
+  const { reports, add, confirm } = useReports(resort.id);
+  const st = resortStatus(resort, now);
+  const isFav = settings.favoriteResortId === resort.id;
+
+  const pistes = [...resort.map.pistes].sort((a, b) => DIFFICULTY_ORDER.indexOf(a.difficulty) - DIFFICULTY_ORDER.indexOf(b.difficulty));
+  const food = resort.map.pois.filter((p) => FOOD_TYPES.includes(p.type));
+
   return (
     <Screen edges={[]}>
-      <H1>Merkez</H1>
-      <T muted>Hazırlanıyor.</T>
+      <Stack.Screen options={{ title: resort.name }} />
+      <View>
+        <T muted>{resort.city} · {resort.baseAlt}–{resort.summitAlt} m</T>
+        <T>{resort.description}</T>
+      </View>
+      <Row gap={8}>
+        <Button
+          icon="🗺️"
+          title="Haritada göster"
+          onPress={() => {
+            updateSettings({ selectedResortId: resort.id });
+            router.navigate('/harita');
+          }}
+          style={{ flex: 1 }}
+        />
+        <Button variant={isFav ? 'success' : 'secondary'} icon={isFav ? '⭐' : '☆'} title={isFav ? 'Favori' : 'Favori yap'} onPress={() => updateSettings({ favoriteResortId: resort.id })} />
+      </Row>
+
+      <WeatherMiniCard resort={resort} weather={data} />
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Stat icon="❄️" label="Kar kalınlığı" value={resort.snowDepthCm} unit="cm" />
+        <Stat icon="⛷️" label="Açık pist" value={`${st.openPistes.length}/${resort.map.pistes.length}`} unit={`${st.openKm.toFixed(1)} km`} />
+        <Stat icon="⏳" label="Ort. kuyruk" value={st.avgQueue} unit="dk" />
+        <Stat icon="🍽️" label="Açık restoran" value={`${st.openFood.length}/${st.food.length}`} />
+      </View>
+
+      {/* Tek dokunuşla durum bildirimi */}
+      <H2>📣 Durum bildir</H2>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {(Object.keys(REPORT_META) as ReportKind[]).map((k) => (
+          <Pressable
+            key={k}
+            accessibilityRole="button"
+            accessibilityLabel={`Bildir: ${REPORT_META[k].label}`}
+            onPress={() => add(k)}
+            style={({ pressed }) => ({ minHeight: 60, flexGrow: 1, flexBasis: '45%', borderRadius: 16, backgroundColor: REPORT_META[k].color, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, opacity: pressed ? 0.75 : 1, paddingHorizontal: 8 })}
+          >
+            <T size={22}>{REPORT_META[k].icon}</T>
+            <T bold style={{ color: '#fff' }}>{REPORT_META[k].label}</T>
+          </Pressable>
+        ))}
+      </View>
+      <Card>
+        <T bold>Son bildirimler</T>
+        {reports.length === 0 && <T muted>Henüz bildirim yok. İlk bildiren sen ol!</T>}
+        {reports.map((r) => {
+          const old = Date.now() - r.createdAt > REPORT_FADE_MS;
+          return (
+            <Row key={r.id} style={{ opacity: old ? 0.4 : 1, minHeight: 56 }}>
+              <T size={24}>{REPORT_META[r.kind].icon}</T>
+              <View style={{ flex: 1 }}>
+                <T bold>{REPORT_META[r.kind].label}</T>
+                <T muted size={14}>
+                  {formatClock(r.createdAt)} ({timeAgo(r.createdAt)}) · {r.userName} · 👍 {r.confirmations} kişi onayladı
+                  {old ? ' · eski' : ''}
+                </T>
+              </View>
+              <Button small variant={r.confirmedByMe ? 'success' : 'secondary'} title={r.confirmedByMe ? '✓' : 'Onayla'} onPress={() => confirm(r.id)} disabled={r.confirmedByMe} />
+            </Row>
+          );
+        })}
+      </Card>
+
+      <H2>⛷️ Pistler</H2>
+      <Card>
+        {pistes.map((p) => {
+          const open = pisteIsOpen(p, resort, now);
+          return (
+            <Row key={p.id} style={{ minHeight: 48 }}>
+              <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: open ? diffColors[p.difficulty] : c.closed }} />
+              <View style={{ flex: 1 }}>
+                <T bold style={{ textDecorationLine: open ? 'none' : 'line-through', color: open ? c.text : c.closed }}>{p.name}</T>
+                <T muted size={13}>{difficultyShort[p.difficulty]} · {(p.lengthM / 1000).toFixed(1)} km{!open && p.closedReason ? ` · ${p.closedReason}` : ''} · {formatClock(p.updatedAt)}</T>
+              </View>
+              <StatusPill state={open ? 'open' : 'closed'} />
+            </Row>
+          );
+        })}
+      </Card>
+
+      <H2>🚡 Liftler</H2>
+      <Card>
+        {resort.map.lifts.map((l) => {
+          const open = liftIsOpen(l, resort, now);
+          return (
+            <Row key={l.id} style={{ minHeight: 48 }}>
+              <View style={{ flex: 1 }}>
+                <T bold style={{ textDecorationLine: open ? 'none' : 'line-through', color: open ? c.text : c.closed }}>{l.name}</T>
+                <T muted size={13}>{open ? `⏳ Tahmini kuyruk ${l.queueMin} dk · ${l.rideMin} dk yolculuk` : l.closedReason ?? `Çalışma: ${resort.liftOpen}–${resort.liftClose}`}</T>
+              </View>
+              {open && <T bold size={18} style={{ color: l.queueMin > 10 ? c.danger : l.queueMin > 5 ? c.warning : c.success }}>{l.queueMin} dk</T>}
+              <StatusPill state={open ? 'open' : 'closed'} />
+            </Row>
+          );
+        })}
+      </Card>
+
+      <H2>🍽️ Yemek yerleri</H2>
+      <Card>
+        {food.map((f) => {
+          const info = poiOpen(f, now);
+          return (
+            <Row key={f.id} style={{ minHeight: 48 }}>
+              <T size={22}>{poiMeta[f.type].icon}</T>
+              <View style={{ flex: 1 }}>
+                <T bold>{f.name}</T>
+                <T muted size={13}>{'₺'.repeat(f.priceLevel ?? 1)} · ⭐ {f.rating?.toFixed(1)} · {info.todayHours ?? 'bugün kapalı'}</T>
+              </View>
+              <StatusPill state={info.state} />
+            </Row>
+          );
+        })}
+      </Card>
     </Screen>
   );
 }
