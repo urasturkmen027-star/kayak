@@ -1,20 +1,37 @@
 import { Alert, Platform } from 'react-native';
 
-/** Bilgi mesajı (web'de window.alert) */
+export interface DialogRequest {
+  title: string;
+  message?: string;
+  okText: string;
+  cancel: boolean;
+  destructive: boolean;
+  resolve: (ok: boolean) => void;
+}
+
+// Web'de tarayıcı alert/confirm'i (ör. gömülü çerçevelerde) engellenebilir;
+// bunun yerine uygulama içi DialogHost kullanılır.
+let host: ((r: DialogRequest) => void) | null = null;
+export function registerDialogHost(fn: ((r: DialogRequest) => void) | null) {
+  host = fn;
+}
+
+/** Bilgi mesajı */
 export function showAlert(title: string, message?: string): void {
   if (Platform.OS === 'web') {
-    // eslint-disable-next-line no-alert
-    window.alert(message ? `${title}\n\n${message}` : title);
+    host?.({ title, message, okText: 'Tamam', cancel: false, destructive: false, resolve: () => {} });
     return;
   }
   Alert.alert(title, message);
 }
 
-/** Onay sorusu (web'de window.confirm) */
+/** Onay sorusu */
 export function askConfirm(title: string, message: string, okText = 'Tamam', destructive = false): Promise<boolean> {
   if (Platform.OS === 'web') {
-    // eslint-disable-next-line no-alert
-    return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+    return new Promise((resolve) => {
+      if (!host) return resolve(true);
+      host({ title, message, okText, cancel: true, destructive, resolve });
+    });
   }
   return new Promise((resolve) =>
     Alert.alert(title, message, [

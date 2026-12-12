@@ -7,6 +7,7 @@ import { AppProvider, useApp } from '../state/AppContext';
 import { GroupProvider } from '../state/GroupContext';
 import { registerBackgroundWeather } from '../tasks/background';
 import { initNotifications } from '../services/notifications';
+import { DialogHost } from '../components/DialogHost';
 
 function RootStack() {
   const { palette, isDark, profile, settings } = useApp();
@@ -34,6 +35,7 @@ function RootStack() {
         <Stack.Screen name="ders/[id]" options={{ title: 'Ders' }} />
         <Stack.Screen name="gun/[id]" options={{ title: 'Gün Özeti' }} />
       </Stack>
+      <DialogHost />
     </>
   );
 }
