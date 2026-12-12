@@ -1,0 +1,103 @@
+/// <reference types="node" />
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { RESORTS, getResort } from '../src/data/resorts';
+import { openInfo, pisteIsOpen, liftIsOpen } from '../src/lib/hours';
+import { findRoute, allowedDifficulties, nextStepOptions, summarizeSteps } from '../src/lib/routing';
+import { skiScore, buildWarnings, sampleWeather } from '../src/lib/weather';
+
+const at = (h: number, m = 0, day = 3) => {
+  const d = new Date(2026, 11, 9 + (day - 3), h, m); // 9 Aralık 2026 Çarşamba
+  return d;
+};
+
+test('7 kayak merkezi tanımlı', () => {
+  assert.deepEqual(RESORTS.map((r) => r.id), ['uludag', 'palandoken', 'erciyes', 'kartalkaya', 'sarikamis', 'davraz', 'ilgaz']);
+  for (const r of RESORTS) {
+    assert.ok(r.summitAlt > r.baseAlt);
+    for (const p of r.map.pistes) {
+      const from = r.map.nodes.find((n) => n.id === p.from)!;
+      const to = r.map.nodes.find((n) => n.id === p.to)!;
+      assert.ok(from.alt > to.alt, `${r.id}/${p.name} yokuş aşağı olmalı`);
+    }
+  }
+});
+
+test('çalışma saatine göre açık / yakında kapanıyor / kapalı', () => {
+  const hours = [{ days: [0, 1, 2, 3, 4, 5, 6], open: '09:00', close: '17:00' }];
+  assert.equal(openInfo(hours, at(8, 30)).state, 'closed');
+  assert.equal(openInfo(hours, at(12)).state, 'open');
+  assert.equal(openInfo(hours, at(16, 30)).state, 'closing_soon');
+  assert.equal(openInfo(hours, at(17, 0)).state, 'closed');
+  assert.equal(openInfo([{ days: [0, 6], open: '09:00', close: '17:00' }], at(12)).state, 'closed');
+});
+
+test('liftler gece kapalı', () => {
+  const r = getResort('uludag');
+  const l = r.map.lifts.find((x) => !x.closedManually)!;
+  assert.equal(liftIsOpen(l, r, at(12)), true);
+  assert.equal(liftIsOpen(l, r, at(22)), false);
+  const p = r.map.pistes.find((x) => !x.closedManually)!;
+  assert.equal(pisteIsOpen(p, r, at(23)), false);
+});
+
+test('başlangıç seviyesine siyah pist önerilmez', () => {
+  assert.deepEqual(allowedDifficulties('baslangic'), ['green', 'blue']);
+  assert.deepEqual(allowedDifficulties('ileri', 'blue'), ['green', 'blue']);
+  for (const r of RESORTS) {
+    const route = findRoute(r, 'summit', 'base', { level: 'baslangic', now: at(11) });
+    if (route) for (const p of route.pistes) assert.ok(p.difficulty === 'green' || p.difficulty === 'blue', `${r.id}: ${p.name} ${p.difficulty}`);
+  }
+});
+
+test('kapalı pist ve liftler rotaya girmez', () => {
+  for (const r of RESORTS) {
+    const route = findRoute(r, 'base', 'summit2', { level: 'ileri', now: at(11) });
+    if (!route) continue;
+    for (const p of route.pistes) assert.ok(!p.closedManually);
+    for (const l of route.lifts) assert.ok(!l.closedManually);
+  }
+});
+
+test('rota özeti: süre, mesafe, iniş ve lift sayısı', () => {
+  const r = getResort('erciyes');
+  const route = findRoute(r, 'base', 'base', { level: 'orta', now: at(11) });
+  assert.ok(route);
+  const up = findRoute(r, 'base', 'mid', { level: 'orta', now: at(11) })!;
+  assert.ok(up.lifts.length >= 1);
+  assert.ok(up.durationMin > 0 && up.distanceM > 0);
+});
+
+test('gece hiçbir rota bulunmaz', () => {
+  const r = getResort('kartalkaya');
+  assert.equal(findRoute(r, 'base', 'summit', { level: 'ileri', now: at(23) }), null);
+});
+
+test('kendi rotanı oluştur: sadece bağlı adımlar önerilir', () => {
+  const r = getResort('uludag');
+  const opts = nextStepOptions(r, [{ kind: 'lift', id: 'l1' }]); // etek → orta
+  assert.ok(opts.length > 0);
+  for (const o of opts) {
+    if (o.kind === 'piste') assert.equal(r.map.pistes.find((p) => p.id === o.id)!.from, 'mid');
+  }
+  const sum = summarizeSteps(r, [{ kind: 'lift', id: 'l1' }, { kind: 'piste', id: 'p7' }], 'orta');
+  assert.equal(sum.runs, 1);
+  assert.equal(sum.lifts.length, 1);
+});
+
+test('kayak puanı: toz kar + güneş harika, sert rüzgâr kötü', () => {
+  const good = skiScore({ date: '', tMax: -3, tMin: -10, snowCm: 22, windMax: 10, gustMax: 20, uvMax: 4, sunrise: '', sunset: '', code: 1 });
+  assert.ok(good.score >= 9, String(good.score));
+  assert.match(good.comment, /harika/);
+  const bad = skiScore({ date: '', tMax: -3, tMin: -10, snowCm: 0, windMax: 50, gustMax: 85, uvMax: 2, sunrise: '', sunset: '', code: 3 });
+  assert.ok(bad.score <= 3, String(bad.score));
+  assert.match(bad.comment, /liftler kapanabilir/);
+});
+
+test('uyarılar: kuvvetli rüzgâr ve çığ riski', () => {
+  const w = sampleWeather(getResort('palandoken'));
+  w.summit.current.gusts = 75;
+  const warns = buildWarnings(w.summit, 40);
+  assert.ok(warns.some((x) => x.kind === 'ruzgar'));
+  assert.ok(warns.some((x) => x.kind === 'cig'));
+});

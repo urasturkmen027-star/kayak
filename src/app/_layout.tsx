@@ -1,11 +1,19 @@
-import React from 'react';
+import '../tasks/background';
+import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '../state/AppContext';
+import { registerBackgroundWeather } from '../tasks/background';
+import { initNotifications } from '../services/notifications';
 
 function RootStack() {
-  const { palette, isDark } = useApp();
+  const { palette, isDark, profile, settings } = useApp();
+  useEffect(() => {
+    if (!profile) return;
+    if (settings.notifications) initNotifications();
+    registerBackgroundWeather();
+  }, [profile, settings.notifications]);
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
