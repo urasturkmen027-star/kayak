@@ -18,6 +18,8 @@ import { nearestNode, nodeById } from '../../lib/mapGeometry';
 import { poiMeta, FOOD_TYPES } from '../../theme/colors';
 import { downloadResortOffline } from '../../services/offlineMap';
 import { showAlert } from '../../lib/dialog';
+import { useGroup } from '../../state/GroupContext';
+import { membersOnMap } from '../../lib/members';
 
 type Selection = { kind: 'piste' | 'lift' | 'poi' | 'node'; id: string } | null;
 type Mode = 'browse' | 'route' | 'build' | 'saved';
@@ -25,7 +27,8 @@ type Mode = 'browse' | 'route' | 'build' | 'saved';
 const FILTERS: PoiType[] = ['restoran', 'kafe', 'bufe', 'otel', 'kiralama', 'tuvalet', 'ilkyardim', 'otopark', 'okul', 'gise'];
 
 export default function HaritaScreen() {
-  const { settings, updateSettings, savedRoutes, saveRoute, deleteRoute } = useApp();
+  const { settings, updateSettings, savedRoutes, saveRoute, deleteRoute, profile } = useApp();
+  const group = useGroup();
   const { c } = useTheme();
   const level = useLevel();
   const now = useNow();
@@ -197,6 +200,14 @@ export default function HaritaScreen() {
     return null;
   };
 
+  const meetHere = async () => {
+    const p = placeOfSel();
+    if (!p || !group.group) return;
+    if (group.group.resortId !== resort.id) return showAlert('Farklı merkez', `Grubun ${getResort(group.group.resortId).name} merkezinde.`);
+    await group.setMeeting({ x: p.x, y: p.y, nodeId: p.nodeId, label: p.label });
+    showAlert('Buluşma noktası paylaşıldı', `Gruba "${p.label}" gönderildi. Herkes oraya giden rotayı Grup sekmesinde görecek.`);
+  };
+
   const panelOpen = mode !== 'browse' || !!sel;
   const isOffline = settings.offlineMaps.includes(resort.id);
 
@@ -250,6 +261,8 @@ export default function HaritaScreen() {
                 selectedId={sel?.id}
                 highlight={highlight}
                 userPos={pos}
+                members={group.group && group.group.resortId === resort.id ? membersOnMap(resort, group.group.members, profile?.uid) : undefined}
+                meeting={group.group?.resortId === resort.id && group.group.meeting ? group.group.meeting : null}
                 pickMode={mode === 'route' && !!pick}
                 showLabels={zoom >= 1.3}
                 onPressPiste={handlePiste}
@@ -329,12 +342,13 @@ export default function HaritaScreen() {
                   const r = saveCurrentRoute(buildSteps, routeName);
                   showAlert('Kaydedildi', `"${r.name}" kayıtlı rotalarına eklendi.`);
                 }}
-                onShare={() => {
-                  saveCurrentRoute(buildSteps, routeName, true);
-                  showAlert('Paylaşıldı', 'Rota grubuna gönderildi.');
+                onShare={async () => {
+                  const r = saveCurrentRoute(buildSteps, routeName, true);
+                  await group.shareRoute(r);
+                  showAlert('Paylaşıldı', `"${r.name}" grubuna gönderildi.`);
                 }}
                 onClose={() => setMode('browse')}
-                hasGroup={false}
+                hasGroup={!!group.group}
                 result={buildResult}
                 now={now}
               />
@@ -360,8 +374,8 @@ export default function HaritaScreen() {
               <View style={{ gap: 10 }}>
                 {selPiste && <PisteDetail resort={resort} piste={selPiste} now={now} />}
                 {selLift && <LiftDetail resort={resort} lift={selLift} now={now} />}
-                {selPoi && <PoiDetail poi={selPoi} now={now} onRoute={() => routeTo(placeOfSel()!)} />}
-                {selNode && <NodeDetail node={selNode} onRoute={() => routeTo(placeOfSel()!)} />}
+                {selPoi && <PoiDetail poi={selPoi} now={now} onRoute={() => routeTo(placeOfSel()!)} onMeet={group.group ? meetHere : undefined} />}
+                {selNode && <NodeDetail node={selNode} onRoute={() => routeTo(placeOfSel()!)} onMeet={group.group ? meetHere : undefined} />}
                 <Button small variant="secondary" title="Kapat" onPress={() => setSelection(null)} />
               </View>
             )}

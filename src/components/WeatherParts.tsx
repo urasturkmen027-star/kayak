@@ -38,7 +38,7 @@ export function WarningCard({ w }: { w: WeatherWarning }) {
 /** Ana ekrandaki küçük favori merkez hava kartı */
 export function WeatherMiniCard({ resort, weather }: { resort: Resort; weather: ResortWeather | null }) {
   const { c } = useTheme();
-  const { settings } = useApp();
+  const { settings, updateSettings } = useApp();
   const fav = settings.favoriteResortId === resort.id;
   if (!weather)
     return (
@@ -49,7 +49,10 @@ export function WeatherMiniCard({ resort, weather }: { resort: Resort; weather: 
   const cur = weather.summit.current;
   const today = weather.summit.daily[0];
   return (
-    <Card onPress={() => router.navigate('/hava')} accessibilityLabel={`${resort.name} hava özeti`} style={{ backgroundColor: c.surfaceAlt }}>
+    <Card onPress={() => {
+        updateSettings({ selectedResortId: resort.id });
+        router.navigate('/hava');
+      }} accessibilityLabel={`${resort.name} hava özeti`} style={{ backgroundColor: c.surfaceAlt }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <T bold size={14} muted>{fav ? '⭐ ' : ''}{resort.name} · Zirve</T>

@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '../state/AppContext';
+import { GroupProvider } from '../state/GroupContext';
 import { registerBackgroundWeather } from '../tasks/background';
 import { initNotifications } from '../services/notifications';
 
@@ -41,7 +42,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <RootStack />
+        <GroupProvider>
+          <RootStack />
+        </GroupProvider>
       </AppProvider>
     </SafeAreaProvider>
   );
