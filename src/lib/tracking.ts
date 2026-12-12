@@ -1,8 +1,9 @@
 // GPS kaydını analiz eder: iniş (irtifa düşüyor) / lift (irtifa yükseliyor) algılama,
 // pist eşleştirme ve gün istatistikleri.
-import type { GeoPoint, Resort, SkiDay, TrackSegment } from '../types';
+import type { GeoPoint, Piste, Resort, SkiDay, TrackSegment } from '../types';
 import { geoToMap, haversine, mapToGeo } from './geo';
-import { distanceToPolyline, liftPoints, nodeById, pistePoints } from './mapGeometry';
+import { baseName, distanceToPolyline, liftPoints, nodeById, pistePoints } from './mapGeometry';
+import { findRoute } from './routing';
 
 const MAX_REASONABLE_KMH = 140; // GPS sıçramalarını ele
 const SEG_THRESHOLD_M = 25; // yön değişimi için gereken irtifa farkı
@@ -84,12 +85,35 @@ export function matchSegments(resort: Resort, points: GeoPoint[], segments: Trac
     const step = Math.max(1, Math.floor((s.end - s.start) / 12));
     for (let i = s.start; i <= s.end; i += step) sample.push(geoToMap(resort, points[i].lat, points[i].lon));
     if (s.kind === 'run') {
-      let best: { id: string; name: string; diff: TrackSegment['difficulty']; score: number } | null = null;
-      for (const { p, pts } of pistePolys) {
-        const score = sample.reduce((a, q) => a + distanceToPolyline(q.x, q.y, pts), 0) / sample.length;
-        if (!best || score < best.score) best = { id: p.id, name: p.name, diff: p.difficulty, score };
+      // Bir iniş birden çok pist parçasından geçebilir: her örnek noktası en yakın piste oy verir,
+      // en çok oy alan pist (ve noktaların o piste yakın olması) eşleşme sayılır.
+      const NEAR_M = 60;
+      const votes = new Map<Piste, number>();
+      for (const q of sample) {
+        let bp: Piste | null = null;
+        let bd = Infinity;
+        for (const { p, pts } of pistePolys) {
+          const d = distanceToPolyline(q.x, q.y, pts);
+          if (d < bd) {
+            bd = d;
+            bp = p;
+          }
+        }
+        if (bp && bd * resort.metersPerUnit < NEAR_M) votes.set(bp, (votes.get(bp) ?? 0) + 1);
       }
-      if (best && best.score < 60) return { ...s, pisteId: best.id, pisteName: best.name, difficulty: best.diff };
+      // Aynı pistin parçalarını birlikte say, en uzun parçayı temsilci al
+      const byName = new Map<string, { p: Piste; n: number }>();
+      for (const [p, n] of votes) {
+        const k = baseName(p.name);
+        const cur = byName.get(k);
+        if (!cur) byName.set(k, { p, n });
+        else {
+          cur.n += n;
+          if (p.lengthM > cur.p.lengthM) cur.p = p;
+        }
+      }
+      const best = [...byName.values()].sort((a, b) => b.n - a.n)[0];
+      if (best && best.n >= sample.length * 0.3) return { ...s, pisteId: best.p.id, pisteName: baseName(best.p.name), difficulty: best.p.difficulty };
       return { ...s, pisteName: 'Pist dışı / bilinmeyen' };
     }
     let bestL: { id: string; name: string; score: number } | null = null;
@@ -97,7 +121,7 @@ export function matchSegments(resort: Resort, points: GeoPoint[], segments: Trac
       const score = sample.reduce((a, q) => a + distanceToPolyline(q.x, q.y, pts), 0) / sample.length;
       if (!bestL || score < bestL.score) bestL = { id: l.id, name: l.name, score };
     }
-    if (bestL && bestL.score < 60) return { ...s, pisteId: bestL.id, pisteName: bestL.name };
+    if (bestL && bestL.score * resort.metersPerUnit < 120) return { ...s, pisteId: bestL.id, pisteName: bestL.name };
     return { ...s, pisteName: 'Lift' };
   });
 }
@@ -169,18 +193,19 @@ export function buildSkiDay(resort: Resort, points: GeoPoint[], startedAt: numbe
   };
 }
 
-/** Merkezde değilken denemek için: harita üzerinde lift + pist turlarından sahte GPS kaydı */
+/** Merkezde değilken denemek için: gerçek lift + pist hatlarından sahte GPS kaydı */
 export function simulateTrack(resort: Resort, laps = 4, startAt = Date.now() - 3 * 3600000): GeoPoint[] {
-  const plan: { kind: 'lift' | 'piste'; id: string }[] = [];
-  const cycles = [
-    ['l1', 'p7'],
-    ['l1', 'p8', 'p9'],
-    ['l3', 'p13'],
-    ['l1', 'l2', 'p1', 'p7'],
-    ['l6', 'p14'],
-  ];
-  for (let i = 0; i < laps; i++) for (const s of cycles[i % cycles.length]) plan.push({ kind: s.startsWith('l') ? 'lift' : 'piste', id: s });
-  // p1 orta istasyona iner, oradan eteğe devam
+  const plan: { kind: 'lift' | 'liftDown' | 'piste'; id: string }[] = [];
+  const opts = { level: 'ileri' as const, includeClosed: true };
+  // Etekten ulaşılabilen lift üstlerini, inişi en uzun olandan başlayarak sırayla dolaş
+  const tops = [...new Set(resort.map.lifts.map((l) => l.to))]
+    .map((top) => ({ top, up: findRoute(resort, 'base', top, opts), down: findRoute(resort, top, 'base', opts) }))
+    .filter((x) => x.up && x.down && x.down.pistes.length > 0)
+    .sort((a, b) => b.down!.distanceM - a.down!.distanceM);
+  for (let i = 0; i < laps && tops.length; i++) {
+    const t = tops[i % tops.length];
+    for (const s of [...t.up!.steps, ...t.down!.steps]) plan.push({ kind: s.kind, id: s.id });
+  }
   const pts: GeoPoint[] = [];
   let t = startAt;
   let seed = 1;
@@ -190,11 +215,15 @@ export function simulateTrack(resort: Resort, laps = 4, startAt = Date.now() - 3
     let altA: number;
     let altB: number;
     let speedMs: number;
-    if (step.kind === 'lift') {
+    if (step.kind !== 'piste') {
       const l = resort.map.lifts.find((x) => x.id === step.id)!;
       poly = liftPoints(resort, l);
       altA = nodeById(resort, l.from).alt;
       altB = nodeById(resort, l.to).alt;
+      if (step.kind === 'liftDown') {
+        poly = [...poly].reverse();
+        [altA, altB] = [altB, altA];
+      }
       speedMs = 4;
     } else {
       const p = resort.map.pistes.find((x) => x.id === step.id)!;
@@ -208,8 +237,8 @@ export function simulateTrack(resort: Resort, laps = 4, startAt = Date.now() - 3
       const f = i / n;
       const k = Math.min(poly.length - 2, Math.floor(f * (poly.length - 1)));
       const lf = f * (poly.length - 1) - k;
-      const x = poly[k][0] + (poly[k + 1][0] - poly[k][0]) * lf + noise() * 4;
-      const y = poly[k][1] + (poly[k + 1][1] - poly[k][1]) * lf + noise() * 4;
+      const x = poly[k][0] + (poly[k + 1][0] - poly[k][0]) * lf + noise() * 2;
+      const y = poly[k][1] + (poly[k + 1][1] - poly[k][1]) * lf + noise() * 2;
       const g = mapToGeo(resort, x, y);
       const prev = pts[pts.length - 1];
       const d = prev ? haversine(prev.lat, prev.lon, g.lat, g.lon) : 0;

@@ -1,11 +1,12 @@
-// Şematik pist haritası (SVG). Uygulama paketiyle gelir; bu yüzden internet olmadan da çalışır.
-// Mapbox token'ı ve geliştirme derlemesi varsa MapboxResortMap gerçek arazi haritası gösterir.
+// Pist haritası (SVG). Çizgiler OpenStreetMap'teki gerçek pist ve lift hatlarıdır; veri uygulamayla
+// gelir, bu yüzden internet olmadan da çalışır. Mapbox token'ı ve geliştirme derlemesi varsa
+// MapboxResortMap aynı çizgileri gerçek uydu/arazi haritası üzerinde gösterir.
 import React, { memo, useMemo } from 'react';
 import { Platform } from 'react-native';
 import Svg, { Circle, Defs, G, Image as SvgImage, Line, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText, ClipPath } from 'react-native-svg';
 import type { Lift, MapNode, Piste, Poi, PoiType, Resort, RouteStep } from '../types';
 import { liftIsOpen, pisteIsOpen, poiOpen } from '../lib/hours';
-import { liftPoints, nodeById, pistePath, pisteMidpoint } from '../lib/mapGeometry';
+import { baseName, liftPoints, pistePath, pisteMidpoint } from '../lib/mapGeometry';
 import { FOOD_TYPES, poiMeta } from '../theme/colors';
 import { useTheme } from '../state/AppContext';
 
@@ -78,9 +79,16 @@ function ResortMapInner({
     return true;
   });
 
-  const summit = nodeById(resort, 'summit');
-  const summit2 = nodeById(resort, 'summit2');
-  const westMid = nodeById(resort, 'westMid');
+  // Bölünmüş pistlerde adı yalnızca en uzun parçaya yaz (kalabalığı önler)
+  const labelIds = useMemo(() => {
+    const best = new Map<string, Piste>();
+    for (const p of pistes) {
+      const k = baseName(p.name);
+      const cur = best.get(k);
+      if (!cur || p.lengthM > cur.lengthM) best.set(k, p);
+    }
+    return new Set([...best.values()].map((p) => p.id));
+  }, [pistes]);
   const routeColor = '#FFC400';
 
   return (
@@ -99,27 +107,21 @@ function ResortMapInner({
         </ClipPath>
       </Defs>
 
-      {/* Zemin ve dağ silueti */}
-      <Rect x="0" y="0" width="1000" height="1000" fill="url(#sky)" />
-      <Polygon
-        points={`0,1000 0,${westMid.y + 60} ${westMid.x - 60},${westMid.y - 40} ${summit.x},${summit.y - 60} ${(summit.x + summit2.x) / 2},${summit.y + 60} ${summit2.x},${summit2.y - 50} 1000,${summit2.y + 120} 1000,1000`}
-        fill="url(#mountain)"
-        stroke={isDark ? '#2A4A62' : '#B8D4E6'}
-        strokeWidth={3}
-      />
-      {/* Kayalık zirve gölgeleri */}
-      <Polygon points={`${summit.x - 80},${summit.y + 70} ${summit.x},${summit.y - 60} ${summit.x + 30},${summit.y + 40}`} fill={isDark ? '#1D3A50' : '#CFE2EE'} opacity={0.7} />
-      <Polygon points={`${summit2.x - 50},${summit2.y + 60} ${summit2.x},${summit2.y - 50} ${summit2.x + 20},${summit2.y + 40}`} fill={isDark ? '#1D3A50' : '#CFE2EE'} opacity={0.7} />
-      {/* Orman */}
-      <Trees seed={resort.id} dark={isDark} />
+      {/* Zemin (kar) */}
+      <Rect x="0" y="0" width="1000" height="1000" fill="url(#mountain)" />
+      <SvgText fontFamily={FONT} x={992} y={992} fontSize={13} fill={c.textMuted} textAnchor="end">
+        © OpenStreetMap katkıcıları
+      </SvgText>
 
       {/* Rota vurgusu (altta parlama) */}
       {pistes.filter((p) => hlPistes.has(p.id)).map((p) => (
         <Path key={`hl${p.id}`} d={pistePath(resort, p)} stroke={routeColor} strokeWidth={24} strokeOpacity={0.75} fill="none" strokeLinecap="round" />
       ))}
       {lifts.filter((l) => hlLifts.has(l.id)).map((l) => {
-        const [a, b] = liftPoints(resort, l);
-        return <Line key={`hl${l.id}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={routeColor} strokeWidth={20} strokeOpacity={0.75} strokeLinecap="round" />;
+        const lp = liftPoints(resort, l);
+        const a = lp[0];
+        const b2 = lp[lp.length - 1];
+        return <Line key={`hl${l.id}`} x1={a[0]} y1={a[1]} x2={b2[0]} y2={b2[1]} stroke={routeColor} strokeWidth={20} strokeOpacity={0.75} strokeLinecap="round" />;
       })}
 
       {/* Pistler */}
@@ -141,11 +143,11 @@ function ResortMapInner({
                 <Line x1={mx - 12} y1={my + 12} x2={mx + 12} y2={my - 12} stroke={c.danger} strokeWidth={5} strokeLinecap="round" />
               </G>
             )}
-            {showLabels && (
+            {showLabels && labelIds.has(p.id) && (
               <G>
-                <Rect x={mx + 10} y={my - 13} width={p.name.length * 9.5 + 10} height={24} rx={6} fill={isDark ? '#0F2230' : '#FFFFFF'} opacity={0.88} />
+                <Rect x={mx + 10} y={my - 13} width={baseName(p.name).length * 9.5 + 10} height={24} rx={6} fill={isDark ? '#0F2230' : '#FFFFFF'} opacity={0.88} />
                 <SvgText fontFamily={FONT} x={mx + 15} y={my + 4} fontSize={16} fontWeight="bold" fill={open ? col : c.closed} textDecoration={open ? undefined : 'line-through'}>
-                  {p.name}
+                  {baseName(p.name)}
                 </SvgText>
               </G>
             )}
@@ -161,7 +163,9 @@ function ResortMapInner({
       <G opacity={tracks?.length ? 0.4 : 1}>
       {lifts.map((l) => {
         const open = liftIsOpen(l, resort, now);
-        const [a, b] = liftPoints(resort, l);
+        const lp = liftPoints(resort, l);
+        const a = lp[0];
+        const b = lp[lp.length - 1];
         const col = open ? (isDark ? '#E3EEF5' : '#1F2D3A') : c.closed;
         const sel = selectedId === l.id;
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -210,7 +214,8 @@ function ResortMapInner({
       {/* İstasyonlar ve zirveler */}
       {nodes.map((n) => {
         const isSummit = n.kind === 'summit';
-        const r = pickMode ? 18 : n.kind === 'junction' ? 7 : 11;
+        const r = pickMode ? 18 : n.kind === 'junction' ? 6 : 10;
+        const labeled = n.kind === 'base' || n.kind === 'summit';
         return (
           <G key={n.id} onPress={onPressNode ? () => onPressNode(n) : undefined}>
             {pickMode && <Circle cx={n.x} cy={n.y} r={30} fill={c.primary} opacity={0.18} />}
@@ -219,7 +224,7 @@ function ResortMapInner({
             ) : (
               <Circle cx={n.x} cy={n.y} r={r} fill={n.kind === 'junction' ? c.closed : c.primary} stroke={isDark ? '#0A1824' : '#fff'} strokeWidth={3} />
             )}
-            {n.kind !== 'junction' && showLabels && (
+            {labeled && showLabels && (
               <SvgText fontFamily={FONT} x={n.x} y={n.y + (isSummit ? -26 : 30)} fontSize={17} fontWeight="bold" fill={c.text} textAnchor="middle" stroke={isDark ? '#0A1824' : '#fff'} strokeWidth={0.6}>
                 {n.name}
                 {isSummit ? ` ${n.alt} m` : ''}
@@ -238,8 +243,8 @@ function ResortMapInner({
         const sel = selectedId === p.id;
         return (
           <G key={p.id} onPress={onPressPoi ? () => onPressPoi(p) : undefined}>
-            <Circle cx={p.x} cy={p.y} r={sel ? 24 : 19} fill={isDark ? '#0F2230' : '#fff'} stroke={FOOD_TYPES.includes(p.type) ? ring : meta.color} strokeWidth={sel ? 5 : 3.5} />
-            <SvgText fontFamily={FONT} x={p.x} y={p.y + 7} fontSize={20} textAnchor="middle">
+            <Circle cx={p.x} cy={p.y} r={sel ? 20 : 14} fill={isDark ? '#0F2230' : '#fff'} stroke={FOOD_TYPES.includes(p.type) ? ring : meta.color} strokeWidth={sel ? 4.5 : 3} />
+            <SvgText fontFamily={FONT} x={p.x} y={p.y + 5} fontSize={15} textAnchor="middle">
               {meta.icon}
             </SvgText>
             <Circle cx={p.x} cy={p.y} r={28} fill="transparent" />
@@ -286,28 +291,6 @@ function ResortMapInner({
     </Svg>
   );
 }
-
-const Trees = memo(function Trees({ seed, dark }: { seed: string; dark: boolean }) {
-  const trees = useMemo(() => {
-    let h = 7;
-    for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) % 10007;
-    const rnd = () => ((h = (h * 9301 + 49297) % 233280) / 233280);
-    const out: [number, number, number][] = [];
-    for (let i = 0; i < 70; i++) {
-      const x = rnd() * 1000;
-      const y = 600 + rnd() * 380;
-      out.push([x, y, 9 + rnd() * 8]);
-    }
-    return out;
-  }, [seed]);
-  return (
-    <G opacity={dark ? 0.5 : 0.65}>
-      {trees.map(([x, y, s], i) => (
-        <Polygon key={i} points={`${x},${y - s * 1.6} ${x - s},${y + s * 0.6} ${x + s},${y + s * 0.6}`} fill={dark ? '#1F5C3A' : '#5E9C76'} />
-      ))}
-    </G>
-  );
-});
 
 const FONT = Platform.OS === 'web' ? 'system-ui, sans-serif' : undefined;
 

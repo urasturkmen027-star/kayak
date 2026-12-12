@@ -19,6 +19,8 @@ export interface OpenInfo {
   label: string;
   todayHours?: string;
   minutesLeft?: number;
+  /** Saat bilgisi kaynakta yok */
+  unknown?: boolean;
 }
 
 export function hoursToday(hours: OpeningHours[] | undefined, now = new Date()): OpeningHours | undefined {
@@ -26,7 +28,8 @@ export function hoursToday(hours: OpeningHours[] | undefined, now = new Date()):
 }
 
 export function openInfo(hours: OpeningHours[] | undefined, now = new Date()): OpenInfo {
-  if (!hours || hours.length === 0) return { state: 'open', label: 'Açık' }; // tuvalet vb. her zaman açık
+  // Kaynakta (OpenStreetMap) saat yoksa açık varsayılır ama bu açıkça belirtilir
+  if (!hours || hours.length === 0) return { state: 'open', label: 'Saat bilgisi yok', unknown: true };
   const h = hoursToday(hours, now);
   if (!h) return { state: 'closed', label: 'Bugün kapalı' };
   const cur = minutesOfDay(now);

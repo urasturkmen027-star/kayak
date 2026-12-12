@@ -161,7 +161,7 @@ export default function TakipScreen() {
             <T bold size={18}>{board === 'speed' ? `${Math.round(e.maxSpeedKmh)} km/sa` : board === 'km' ? `${e.distanceKm.toFixed(1)} km` : `${e.runs} iniş`}</T>
           </Row>
         ))}
-        <T muted size={13}>{seasonLabel(now)} toplamları{backend.mode === 'local' ? ' · demo arkadaşlar' : ''}</T>
+        <T muted size={13}>{seasonLabel(now)} toplamları{backend.mode === 'local' ? ' · arkadaşlarla sıralama için Firebase gerekli' : ''}</T>
       </Card>
     </Screen>
   );

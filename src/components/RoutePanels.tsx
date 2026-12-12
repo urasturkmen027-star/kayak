@@ -54,7 +54,7 @@ export function RouteSummary({ resort, result, now }: { resort: Resort; result: 
             const info = poiOpen(f, now);
             return (
               <T key={f.id} size={15}>
-                {poiMeta[f.type].icon} {f.name} · {'₺'.repeat(f.priceLevel ?? 1)} ·{' '}
+                {poiMeta[f.type].icon} {f.name} ·{' '}
                 <T size={15} style={{ color: info.state === 'open' ? c.success : c.warning, fontWeight: '800' }}>{info.label}</T>
               </T>
             );

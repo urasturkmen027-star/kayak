@@ -71,7 +71,7 @@ function buildGraph(resort: Resort, opts: RouteOptions): Map<string, Edge[]> {
   }
   for (const l of resort.map.lifts) {
     if (!opts.includeClosed && !liftIsOpen(l, resort, now)) continue;
-    const minutes = l.rideMin + l.queueMin;
+    const minutes = l.rideMin + (l.queueMin ?? 0);
     add(l.from, { to: l.to, step: { kind: 'lift', id: l.id }, minutes, meters: l.lengthM });
     if (l.downhillRide) add(l.to, { to: l.from, step: { kind: 'liftDown', id: l.id }, minutes: minutes + 1, meters: l.lengthM });
   }
@@ -128,7 +128,7 @@ export function summarizeSteps(resort: Resort, steps: RouteStep[], level: Level,
     } else {
       const l = resort.map.lifts.find((x) => x.id === s.id)!;
       lifts.push(l);
-      durationMin += l.rideMin + l.queueMin;
+      durationMin += l.rideMin + (l.queueMin ?? 0);
       distanceM += l.lengthM;
       nodes.add(l.from).add(l.to);
     }

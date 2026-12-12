@@ -7,7 +7,7 @@ import { useTheme } from '../state/AppContext';
 import { Button, Row, StatusPill, T } from './ui';
 import { nodeById } from '../lib/mapGeometry';
 
-const LIFT_TYPE: Record<Lift['type'], string> = { teleferik: 'Teleferik', gondol: 'Gondol', telesiyej: 'Telesiyej', teleski: 'Teleski' };
+export const LIFT_TYPE: Record<Lift['type'], string> = { teleferik: 'Teleferik', gondol: 'Gondol', telesiyej: 'Telesiyej', teleski: 'Teleski' };
 
 export function PisteDetail({ resort, piste, now }: { resort: Resort; piste: Piste; now: Date }) {
   const { diffColors } = useTheme();
@@ -54,9 +54,13 @@ export function LiftDetail({ resort, lift, now }: { resort: Resort; lift: Lift; 
       <T muted>
         {from.name} ({from.alt} m) → {to.name} ({to.alt} m)
       </T>
-      {open ? <T bold>⏱️ Tahmini kuyruk: {lift.queueMin} dk</T> : <T style={{ color: '#C62828', fontWeight: '700' }}>{lift.closedReason ?? `Çalışma saatleri: ${resort.liftOpen} – ${resort.liftClose}`}</T>}
+      {open ? (
+        <T bold>{typeof lift.queueMin === 'number' ? `⏱️ Kuyruk: ${lift.queueMin} dk` : '⏱️ Kuyruk bilgisi yok'}</T>
+      ) : (
+        <T style={{ color: '#C62828', fontWeight: '700' }}>{lift.closedReason ?? `Çalışma saatleri: ${resort.liftOpen} – ${resort.liftClose}${resort.hoursEstimated ? ' (genel sezon saati)' : ''}`}</T>
+      )}
       {lift.downhillRide && <T muted size={14}>Bu hatla aşağı da inilebilir.</T>}
-      <T muted size={14}>Son güncelleme: {formatClock(lift.updatedAt)}</T>
+      <T muted size={14}>Hat: OpenStreetMap{lift.osmId ? ` #${lift.osmId}` : ''}</T>
     </View>
   );
 }
@@ -86,10 +90,12 @@ export function PoiDetail({ poi, now, onRoute, onMeet }: { poi: Poi; now: Date; 
         </View>
         {poi.hours && <StatusPill state={info.state} label={info.state === 'closing_soon' ? 'Yakında kapanıyor' : info.state === 'open' ? 'Açık' : 'Kapalı'} />}
       </Row>
-      {poi.hours && (
+      {poi.hours ? (
         <T>
           🕘 Bugün: {info.todayHours ?? 'kapalı'} {info.state !== 'open' ? `· ${info.label}` : ''}
         </T>
+      ) : (
+        isFood && <T muted>🕘 Çalışma saati bilgisi yok (OpenStreetMap'te girilmemiş)</T>
       )}
       {poi.crowd && isFood && <T style={{ color: CROWD[poi.crowd].c, fontWeight: '800' }}>👥 {CROWD[poi.crowd].t}</T>}
       {poi.photos && poi.photos.length > 0 && (
@@ -123,6 +129,7 @@ export function PoiDetail({ poi, now, onRoute, onMeet }: { poi: Poi; now: Date; 
           ))}
         </View>
       )}
+      {poi.website && <Button small variant="secondary" icon="🌐" title="Web sitesi" onPress={() => Linking.openURL(poi.website!.startsWith('http') ? poi.website! : `https://${poi.website}`)} />}
       {poi.phone && <Button small variant="danger" icon="📞" title={`Ara: ${poi.phone}`} onPress={() => Linking.openURL(`tel:${poi.phone}`)} />}
       <Row>
         {onRoute && <Button small icon="🧭" title="Buraya rota" onPress={onRoute} style={{ flex: 1 }} />}

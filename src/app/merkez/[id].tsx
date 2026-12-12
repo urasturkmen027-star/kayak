@@ -5,6 +5,8 @@ import { useApp, useTheme } from '../../state/AppContext';
 import { getResort } from '../../data/resorts';
 import { Button, Card, H2, Row, Screen, Stat, StatusPill, T } from '../../components/ui';
 import { WeatherMiniCard } from '../../components/WeatherParts';
+import { LIFT_TYPE as LIFT_LABEL } from '../../components/DetailSheets';
+import { snowDepthOf } from '../../lib/weather';
 import { useResortWeather } from '../../hooks/useResortWeather';
 import { REPORT_FADE_MS, REPORT_META, useReports } from '../../hooks/useReports';
 import { useNow } from '../../hooks/useNow';
@@ -26,9 +28,10 @@ export default function MerkezScreen() {
   useLiveStatus(resort);
   const { reports, add, confirm } = useReports(resort.id);
   const st = resortStatus(resort, now);
+  const snowDepth = snowDepthOf(resort, data);
   const isFav = settings.favoriteResortId === resort.id;
 
-  const pistes = [...resort.map.pistes].sort((a, b) => DIFFICULTY_ORDER.indexOf(a.difficulty) - DIFFICULTY_ORDER.indexOf(b.difficulty));
+  const pistes = [...st.allPistes].sort((a, b) => DIFFICULTY_ORDER.indexOf(a.difficulty) - DIFFICULTY_ORDER.indexOf(b.difficulty));
   const food = resort.map.pois.filter((p) => FOOD_TYPES.includes(p.type));
 
   return (
@@ -54,9 +57,9 @@ export default function MerkezScreen() {
       <WeatherMiniCard resort={resort} weather={data} />
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Stat icon="❄️" label="Kar kalınlığı" value={resort.snowDepthCm} unit="cm" />
-        <Stat icon="⛷️" label="Açık pist" value={`${st.openPistes.length}/${resort.map.pistes.length}`} unit={`${st.openKm.toFixed(1)} km`} />
-        <Stat icon="⏳" label="Ort. kuyruk" value={st.avgQueue} unit="dk" />
+        <Stat icon="❄️" label="Kar kalınlığı" value={snowDepth ?? '—'} unit={snowDepth != null ? 'cm' : 'veri yok'} />
+        <Stat icon="⛷️" label="Açık pist" value={`${st.openPistes.length}/${st.allPistes.length}`} unit={`${st.openKm.toFixed(1)} km`} />
+        <Stat icon="⏳" label="Ort. kuyruk" value={st.avgQueue ?? '—'} unit={st.avgQueue != null ? 'dk' : 'bildirim yok'} />
         <Stat icon="🍽️" label="Açık restoran" value={`${st.openFood.length}/${st.food.length}`} />
       </View>
 
@@ -122,9 +125,11 @@ export default function MerkezScreen() {
             <Row key={l.id} style={{ minHeight: 48 }}>
               <View style={{ flex: 1 }}>
                 <T bold style={{ textDecorationLine: open ? 'none' : 'line-through', color: open ? c.text : c.closed }}>{l.name}</T>
-                <T muted size={13}>{open ? `⏳ Tahmini kuyruk ${l.queueMin} dk · ${l.rideMin} dk yolculuk` : l.closedReason ?? `Çalışma: ${resort.liftOpen}–${resort.liftClose}`}</T>
+                <T muted size={13}>{open ? `${LIFT_LABEL[l.type]} · ${l.rideMin} dk yolculuk` : l.closedReason ?? `Çalışma: ${resort.liftOpen}–${resort.liftClose}`}</T>
               </View>
-              {open && <T bold size={18} style={{ color: l.queueMin > 10 ? c.danger : l.queueMin > 5 ? c.warning : c.success }}>{l.queueMin} dk</T>}
+              {open && typeof l.queueMin === 'number' && (
+                <T bold size={18} style={{ color: l.queueMin > 10 ? c.danger : l.queueMin > 5 ? c.warning : c.success }}>{l.queueMin} dk</T>
+              )}
               <StatusPill state={open ? 'open' : 'closed'} />
             </Row>
           );
@@ -140,13 +145,18 @@ export default function MerkezScreen() {
               <T size={22}>{poiMeta[f.type].icon}</T>
               <View style={{ flex: 1 }}>
                 <T bold>{f.name}</T>
-                <T muted size={13}>{'₺'.repeat(f.priceLevel ?? 1)} · ⭐ {f.rating?.toFixed(1)} · {info.todayHours ?? 'bugün kapalı'}</T>
+                <T muted size={13}>{poiMeta[f.type].label} · {info.unknown ? 'saat bilgisi yok' : info.todayHours ?? 'bugün kapalı'}</T>
               </View>
-              <StatusPill state={info.state} />
+              {!info.unknown && <StatusPill state={info.state} />}
             </Row>
           );
         })}
+        {food.length === 0 && <T muted>OpenStreetMap'te bu merkez için kayıtlı yemek yeri yok.</T>}
       </Card>
+
+      <T muted size={13}>
+        Pist, lift ve mekân verisi © OpenStreetMap katkıcıları (ODbL). Lift saatleri genel sezon saatleridir; kuyruk ve kar bilgisi canlı veri ya da kullanıcı bildirimiyle gelir.
+      </T>
     </Screen>
   );
 }

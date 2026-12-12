@@ -16,6 +16,7 @@ import { nearestNode } from '../../lib/mapGeometry';
 import { formatClock, poiOpen, timeAgo } from '../../lib/hours';
 import { FOOD_TYPES, poiMeta } from '../../theme/colors';
 import { askConfirm, showAlert } from '../../lib/dialog';
+import { backend } from '../../services/backend';
 import type { RouteStep } from '../../types';
 
 export default function GrupScreen() {
@@ -74,7 +75,7 @@ export default function GrupScreen() {
             disabled={joinCode.length !== 6}
             onPress={async () => {
               const ok = await g.join(joinCode);
-              if (!ok) showAlert('Grup bulunamadı', 'Kodu kontrol et.');
+              if (!ok) showAlert('Grup bulunamadı', backend.mode === 'local' ? 'Kodu kontrol et. Başka telefonlardaki gruplara katılmak için uygulamada Firebase kurulu olmalı.' : 'Kodu kontrol et.');
             }}
           />
         </Card>

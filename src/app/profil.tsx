@@ -136,7 +136,7 @@ export default function ProfilScreen() {
           router.replace('/giris');
         }}
       />
-      <T muted size={12} style={{ textAlign: 'center' }}>KarRota 1.0 · Veri modu: {backend.mode === 'firebase' ? 'Firebase' : 'Yerel demo'} · Hava: Open-Meteo</T>
+      <T muted size={12} style={{ textAlign: 'center' }}>KarRota 1.0 · Veri modu: {backend.mode === 'firebase' ? 'Firebase' : 'Yerel (bu cihaz)'} · Hava: Open-Meteo</T>
     </Screen>
   );
 }

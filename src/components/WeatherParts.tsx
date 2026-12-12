@@ -55,7 +55,7 @@ export function WeatherMiniCard({ resort, weather }: { resort: Resort; weather: 
       }} accessibilityLabel={`${resort.name} hava özeti`} style={{ backgroundColor: c.surfaceAlt }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <T bold size={14} muted>{fav ? '⭐ ' : ''}{resort.name} · Zirve</T>
+          <T bold size={14} muted>{fav ? '⭐ ' : ''}{resort.name} · Zirve{weather.sample ? ' · ÖRNEK VERİ (bağlantı yok)' : ''}</T>
           <Row gap={8}>
             <T bold size={40}>{Math.round(cur.temp)}°</T>
             <T size={34}>{weatherIcon(cur.code, cur.isDay)}</T>

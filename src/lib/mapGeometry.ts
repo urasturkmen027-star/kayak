@@ -3,6 +3,11 @@ import { distToSegment, mapToGeo } from './geo';
 
 export type Pt = [number, number];
 
+/** Bölünmüş pist parçasının adından parça ekini atar: "Kartal (2/3)" → "Kartal" */
+export function baseName(name: string): string {
+  return name.replace(/\s*\(\d+\/\d+\)$/, '');
+}
+
 export function nodeById(resort: Resort, id: string): MapNode {
   const n = resort.map.nodes.find((x) => x.id === id);
   if (!n) throw new Error(`Düğüm bulunamadı: ${id}`);
@@ -20,6 +25,7 @@ function controlPoint(a: MapNode, b: MapNode, bend: number): Pt {
 }
 
 export function pistePoints(resort: Resort, p: Piste, steps = 16): Pt[] {
+  if (p.path && p.path.length >= 2) return p.path;
   const a = nodeById(resort, p.from);
   const b = nodeById(resort, p.to);
   const c = controlPoint(a, b, p.bend ?? 0);
@@ -33,19 +39,59 @@ export function pistePoints(resort: Resort, p: Piste, steps = 16): Pt[] {
   return pts;
 }
 
+export function polylinePath(pts: Pt[]): string {
+  return pts.map((q, i) => `${i ? 'L' : 'M'} ${q[0]} ${q[1]}`).join(' ');
+}
+
 export function pistePath(resort: Resort, p: Piste): string {
+  if (p.path && p.path.length >= 2) return polylinePath(p.path);
   const a = nodeById(resort, p.from);
   const b = nodeById(resort, p.to);
   const c = controlPoint(a, b, p.bend ?? 0);
   return `M ${a.x} ${a.y} Q ${c[0]} ${c[1]} ${b.x} ${b.y}`;
 }
 
+/**
+ * Bölünmüş pist parçalarını tek pistte toplar: temsilci en uzun parçadır, uzunluk toplamdır,
+ * ad parça eki olmadan verilir. Listelerde ve sayımlarda bunu kullan.
+ */
+export function pisteGroups(pistes: Piste[]): Piste[] {
+  const m = new Map<string, { rep: Piste; len: number }>();
+  for (const p of pistes) {
+    const k = `${baseName(p.name)}|${p.difficulty}`;
+    const cur = m.get(k);
+    if (!cur) m.set(k, { rep: p, len: p.lengthM });
+    else {
+      cur.len += p.lengthM;
+      if (p.lengthM > cur.rep.lengthM) cur.rep = p;
+    }
+  }
+  return [...m.values()].map(({ rep, len }) => ({ ...rep, name: baseName(rep.name), lengthM: len }));
+}
+
+/** Çizginin uzunluk olarak ortasındaki nokta */
+export function polylineMidpoint(pts: Pt[]): Pt {
+  if (pts.length < 2) return pts[0];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  let acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const len = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    if (acc + len >= total / 2 && len > 0) {
+      const t = (total / 2 - acc) / len;
+      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t];
+    }
+    acc += len;
+  }
+  return pts[pts.length - 1];
+}
+
 export function pisteMidpoint(resort: Resort, p: Piste): Pt {
-  const pts = pistePoints(resort, p, 2);
-  return pts[1];
+  return polylineMidpoint(pistePoints(resort, p, 8));
 }
 
 export function liftPoints(resort: Resort, l: Lift): Pt[] {
+  if (l.path && l.path.length >= 2) return l.path;
   const a = nodeById(resort, l.from);
   const b = nodeById(resort, l.to);
   return [

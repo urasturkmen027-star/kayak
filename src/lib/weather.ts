@@ -48,6 +48,8 @@ export interface AltitudeWeather {
   current: CurrentWeather;
   hourly: HourForecast[]; // şu andan itibaren 24 saat
   daily: DayForecast[]; // 7 gün
+  /** Open-Meteo model kar kalınlığı (cm); örnek veride yok */
+  snowDepthCm?: number;
 }
 
 export type WarningKind = 'ruzgar' | 'sis' | 'tipi' | 'soguk' | 'cig' | 'uv';
@@ -218,7 +220,7 @@ export function buildUrl(resort: Resort): string {
     longitude: `${resort.lon},${resort.lon}`,
     elevation: `${resort.summitAlt},${resort.baseAlt}`,
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,visibility,weather_code,is_day',
-    hourly: 'temperature_2m,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,visibility,precipitation_probability,uv_index',
+    hourly: 'temperature_2m,snowfall,snow_depth,weather_code,wind_speed_10m,wind_gusts_10m,visibility,precipitation_probability,uv_index',
     daily: 'temperature_2m_max,temperature_2m_min,snowfall_sum,wind_speed_10m_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset,weather_code',
     timezone: 'Europe/Istanbul',
     forecast_days: '7',
@@ -302,6 +304,7 @@ export function parseAltitude(r: OMResponse, now = new Date()): { alt: AltitudeW
       },
       hourly,
       daily,
+      snowDepthCm: Array.isArray(H.snow_depth) && typeof H.snow_depth[idx] === 'number' ? Math.round((H.snow_depth[idx] as number) * 100) : undefined,
     },
     past: { overnight, last24, last48 },
   };
@@ -350,6 +353,13 @@ export async function getResortWeather(resort: Resort, opts: { force?: boolean }
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Kar kalınlığı: önce işletme/canlı veri, yoksa Open-Meteo (zirve) – örnek veride yok */
+export function snowDepthOf(resort: Resort, w: ResortWeather | null | undefined): number | undefined {
+  if (typeof resort.snowDepthCm === 'number') return resort.snowDepthCm;
+  if (w && !w.sample && typeof w.summit.snowDepthCm === 'number') return w.summit.snowDepthCm;
+  return undefined;
+}
 
 // ---- Çevrimdışı örnek veri ----
 export function sampleWeather(resort: Resort, now = new Date()): ResortWeather {

@@ -47,7 +47,7 @@ export default function PistlerScreen() {
 function ResortCard({ resort, now, favorite, onFav, highlight }: { resort: Resort; now: Date; favorite?: boolean; onFav: () => void; highlight?: boolean }) {
   const { c, diffColors } = useTheme();
   const st = resortStatus(resort, now);
-  const total = resort.map.pistes.length;
+  const total = st.allPistes.length;
   return (
     <Card onPress={() => router.push(`/merkez/${resort.id}`)} accessibilityLabel={`${resort.name} detayları`} style={highlight ? { borderColor: c.primary, borderWidth: 2.5 } : undefined}>
       <Row style={{ justifyContent: 'space-between' }}>
@@ -60,14 +60,14 @@ function ResortCard({ resort, now, favorite, onFav, highlight }: { resort: Resor
         </Pressable>
       </Row>
       <Row style={{ flexWrap: 'wrap' }} gap={14}>
-        <T bold>❄️ {resort.snowDepthCm} cm kar</T>
+        {typeof resort.snowDepthCm === 'number' && <T bold>❄️ {resort.snowDepthCm} cm kar</T>}
         <T bold style={{ color: st.openPistes.length ? c.success : c.danger }}>⛷️ {st.openPistes.length}/{total} pist açık</T>
         <T bold>🚡 {st.openLifts.length}/{resort.map.lifts.length} lift</T>
         <T bold>🍽️ {st.openFood.length} açık</T>
       </Row>
       <Row gap={6}>
         {(['green', 'blue', 'red', 'black'] as const).map((d) => {
-          const all = resort.map.pistes.filter((p) => p.difficulty === d);
+          const all = st.allPistes.filter((p) => p.difficulty === d);
           const open = st.openPistes.filter((p) => p.difficulty === d);
           if (!all.length) return null;
           return (

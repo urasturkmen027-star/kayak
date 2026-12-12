@@ -9,7 +9,7 @@ export type HavaWidgetProps = {
   icon: string;
   condition: string;
   snowCm: number;
-  depthCm: number;
+  depthCm?: number;
   score: number;
   wind: number;
   updated: string;
@@ -26,7 +26,7 @@ export function HavaWidgetLayout(p: HavaWidgetProps, env: WidgetEnvironment) {
         <Text modifiers={[font({ size: 28 })]}>{p.icon}</Text>
       </HStack>
       <Text modifiers={[font({ size: 13 })]}>{p.condition}</Text>
-      {small ? null : <Text modifiers={[font({ size: 13 })]}>{`💨 ${Math.round(p.wind)} km/sa · Kar ${p.depthCm} cm`}</Text>}
+      {small ? null : <Text modifiers={[font({ size: 13 })]}>{`💨 ${Math.round(p.wind)} km/sa${p.depthCm != null ? ` · Kar ${p.depthCm} cm` : ''}`}</Text>}
       <Spacer />
       <Text modifiers={[font({ size: 13, weight: 'bold' })]}>{p.snowCm > 0 ? `❄️ Gece ${p.snowCm} cm taze kar` : `⛷️ Kayak puanı ${p.score}/10`}</Text>
       <Text modifiers={[font({ size: 10 }), foregroundStyle('#5B7183')]}>{`Güncelleme ${p.updated}`}</Text>

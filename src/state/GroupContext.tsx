@@ -106,7 +106,8 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
       } catch {}
     };
     publish();
-    const t = setInterval(publish, settings.batterySaver ? 60000 : 15000);
+    // 30 sn: Firebase ücretsiz (Spark) planının günlük okuma/yazma kotasına sığmak için
+    const t = setInterval(publish, settings.batterySaver ? 60000 : 30000);
     return () => {
       stopped = true;
       clearInterval(t);

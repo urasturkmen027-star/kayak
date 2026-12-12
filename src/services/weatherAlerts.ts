@@ -1,5 +1,5 @@
 import type { Resort } from '../types';
-import { weatherIcon, weatherText, type ResortWeather } from '../lib/weather';
+import { snowDepthOf, weatherIcon, weatherText, type ResortWeather } from '../lib/weather';
 import { notifyOnce } from './notifications';
 import { updateWeatherWidget } from './widget';
 import { formatClock } from '../lib/hours';
@@ -16,7 +16,7 @@ export async function processWeather(resort: Resort, w: ResortWeather, opts: { f
       icon: weatherIcon(w.summit.current.code, w.summit.current.isDay),
       condition: weatherText(w.summit.current.code),
       snowCm: Math.round(w.overnightSnowCm),
-      depthCm: resort.snowDepthCm,
+      depthCm: snowDepthOf(resort, w),
       score: today?.score ?? 0,
       wind: w.summit.current.wind,
       updated: formatClock(w.fetchedAt),

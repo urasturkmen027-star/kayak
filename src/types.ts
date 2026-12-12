@@ -24,8 +24,12 @@ export interface Piste {
   closedManually?: boolean;
   closedReason?: string;
   updatedAt: string; // ISO
-  /** Çizim için eğrilik (-1..1) */
+  /** Çizim için eğrilik (-1..1); `path` yoksa kullanılır */
   bend?: number;
+  /** Gerçek çizgi (harita koordinatları, üstten alta) */
+  path?: [number, number][];
+  /** OpenStreetMap way kimliği */
+  osmId?: number;
 }
 
 export type LiftType = 'teleferik' | 'gondol' | 'telesiyej' | 'teleski';
@@ -38,12 +42,16 @@ export interface Lift {
   type: LiftType;
   lengthM: number;
   rideMin: number;
-  queueMin: number;
+  /** Kuyruk (dk) yalnızca canlı veri ya da kullanıcı bildirimiyle bilinir */
+  queueMin?: number;
   closedManually?: boolean;
   closedReason?: string;
   updatedAt: string;
   /** Gondol/teleferikle aşağı iniş yapılabilir mi */
   downhillRide?: boolean;
+  /** Gerçek hat (harita koordinatları, alttan üste) */
+  path?: [number, number][];
+  osmId?: number;
 }
 
 export type PoiType =
@@ -87,6 +95,9 @@ export interface Poi {
   reviews?: Review[];
   crowd?: 'sakin' | 'normal' | 'kalabalik';
   phone?: string;
+  website?: string;
+  /** OpenStreetMap kaynağı, ör. "node/123" */
+  osmRef?: string;
 }
 
 export interface ResortMap {
@@ -108,7 +119,12 @@ export interface Resort {
   bbox: { north: number; south: number; west: number; east: number };
   liftOpen: string;
   liftClose: string;
-  snowDepthCm: number;
+  /** Lift saatleri işletmeden doğrulanmadıysa true (genel sezon saatleri) */
+  hoursEstimated?: boolean;
+  /** Kar kalınlığı yalnızca canlı veriden gelir */
+  snowDepthCm?: number;
+  /** 1 harita birimi kaç metre */
+  metersPerUnit: number;
   description: string;
   map: ResortMap;
 }

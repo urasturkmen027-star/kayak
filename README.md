@@ -7,7 +7,7 @@ Türkçe kayak uygulaması (React Native + Expo SDK 58, Expo Router). Alttaki se
 
 ```bash
 npm install
-npx expo start          # Expo Go ile QR kodu tara (şematik harita, demo arka uç)
+npx expo start          # Expo Go ile QR kodu tara (gerçek OSM pist haritası, yerel arka uç)
 ```
 
 Arka plan konum, ana ekran widget'ı ve Mapbox arazi haritası yerel modül gerektirir; bunlar için geliştirme derlemesi alın:
@@ -20,7 +20,7 @@ Diğer komutlar: `npm test` (rota, saat, hava puanı, takip ve rozet mantığı 
 
 ## Yapılandırma (.env)
 
-`.env.example` dosyasını `.env` olarak kopyalayın. Hepsi isteğe bağlıdır; boş bırakılırsa uygulama **yerel demo modunda** çalışır (veriler cihazda, örnek arkadaşlar haritada hareket eder).
+`.env.example` dosyasını `.env` olarak kopyalayın. Hepsi isteğe bağlıdır; boş bırakılırsa uygulama **yerel modda** çalışır (veriler yalnızca bu cihazda; grup, ortak bildirim ve sıralama için Firebase gerekir). Firebase'i ücretsiz kurmak için: **[FIREBASE_KURULUM.md](FIREBASE_KURULUM.md)**.
 
 | Değişken | Ne işe yarar |
 |---|---|
@@ -47,7 +47,7 @@ Hava durumu [Open-Meteo](https://open-meteo.com) ile anahtarsız çalışır.
 src/
   app/            Expo Router ekranları ((tabs)/harita, takip, pistler, hava, grup, ogren; giris, profil, merkez/[id], ders/[id], gun/[id])
   components/     Arayüz parçaları (ResortMap SVG pist haritası, MapboxResortMap, paneller, ui)
-  data/           Örnek veri: resorts.ts (merkez koordinat/rakım, pist, lift, mekân), lessons.ts (ders ve rozet)
+  data/           resorts.ts (merkez bilgileri) + osm/generated.ts (OpenStreetMap'ten üretilmiş pist, lift, mekân), lessons.ts (ders ve rozet)
   lib/            Saf mantık: hours (açık/kapalı), routing (Dijkstra), weather (Open-Meteo, puan, uyarı), tracking (iniş algılama), badges
   services/       backend (local | firebase), tracker (arka plan GPS), notifications, offlineMap, dataSource, widget
   state/          AppContext (profil, ayarlar, günler, rotalar), GroupContext (grup aboneliği, konum yayını)
@@ -56,4 +56,6 @@ src/
 tests/            node:test birim testleri
 ```
 
-> Not: Pist, lift ve mekân verileri **örnek veridir**; koordinat ve rakımlar yaklaşıktır. Açık/kapalı durumları çalışma saatine ve o anki saate göre otomatik hesaplanır.
+> **Gerçek veri:** Pist, lift ve mekânlar OpenStreetMap'ten (© OpenStreetMap katkıcıları, ODbL), rakımlar AWS Terrain Tiles'tan alınır. Güncellemek için `npm run osm:import` (bkz. `scripts/osm-import.mjs`).
+> OSM'de olmayan bilgiler uydurulmaz: menü, fiyat, puan, yorum ve fotoğraf yoktur; mekân saatleri yalnızca OSM'de girilmişse gösterilir.
+> Kuyruk ve kar kalınlığı yalnızca canlı kaynaktan gelir (kullanıcı bildirimi, `EXPO_PUBLIC_STATUS_API_URL`, Open-Meteo). Lift saatleri genel sezon saatleridir (09:00–16:30) ve uygulamada böyle belirtilir.

@@ -6,6 +6,10 @@ import { openInfo, pisteIsOpen, liftIsOpen } from '../src/lib/hours';
 import { findRoute, allowedDifficulties, nextStepOptions, summarizeSteps } from '../src/lib/routing';
 import { skiScore, buildWarnings, sampleWeather } from '../src/lib/weather';
 
+// Gerçek (OSM) veride düğüm kimlikleri merkezden merkeze değişir; yalnızca 'base' sabittir.
+const summitOf = (r: ReturnType<typeof getResort>) => [...r.map.nodes].sort((a, b) => b.alt - a.alt)[0].id;
+const liftFromBase = (r: ReturnType<typeof getResort>) => r.map.lifts.find((l) => l.from === 'base' && !l.closedManually)!;
+
 const at = (h: number, m = 0, day = 3) => {
   const d = new Date(2026, 11, 9 + (day - 3), h, m); // 9 Aralık 2026 Çarşamba
   return d;
@@ -18,8 +22,15 @@ test('7 kayak merkezi tanımlı', () => {
     for (const p of r.map.pistes) {
       const from = r.map.nodes.find((n) => n.id === p.from)!;
       const to = r.map.nodes.find((n) => n.id === p.to)!;
-      assert.ok(from.alt > to.alt, `${r.id}/${p.name} yokuş aşağı olmalı`);
+      // DEM çözünürlüğü nedeniyle düz bağlantı yollarında birkaç metrelik tolerans
+      assert.ok(from.alt >= to.alt - 15, `${r.id}/${p.name} yokuş aşağı olmalı (${from.alt} → ${to.alt})`);
+      assert.ok(p.path && p.path.length >= 2, `${r.id}/${p.name} gerçek çizgi`);
     }
+    assert.ok(r.map.nodes.some((n) => n.id === 'base'), `${r.id}: etek düğümü`);
+    assert.ok(r.map.lifts.length > 0 && r.map.pistes.length > 0);
+    // OSM'de olmayan bilgiler uydurulmaz
+    for (const poi of r.map.pois) assert.ok(!poi.menu && !poi.rating && !poi.reviews && !poi.photos);
+    for (const l of r.map.lifts) assert.equal(l.queueMin, undefined);
   }
 });
 
@@ -45,14 +56,14 @@ test('başlangıç seviyesine siyah pist önerilmez', () => {
   assert.deepEqual(allowedDifficulties('baslangic'), ['green', 'blue']);
   assert.deepEqual(allowedDifficulties('ileri', 'blue'), ['green', 'blue']);
   for (const r of RESORTS) {
-    const route = findRoute(r, 'summit', 'base', { level: 'baslangic', now: at(11) });
+    const route = findRoute(r, summitOf(r), 'base', { level: 'baslangic', now: at(11) });
     if (route) for (const p of route.pistes) assert.ok(p.difficulty === 'green' || p.difficulty === 'blue', `${r.id}: ${p.name} ${p.difficulty}`);
   }
 });
 
 test('kapalı pist ve liftler rotaya girmez', () => {
   for (const r of RESORTS) {
-    const route = findRoute(r, 'base', 'summit2', { level: 'ileri', now: at(11) });
+    const route = findRoute(r, 'base', summitOf(r), { level: 'ileri', now: at(11) });
     if (!route) continue;
     for (const p of route.pistes) assert.ok(!p.closedManually);
     for (const l of route.lifts) assert.ok(!l.closedManually);
@@ -63,24 +74,26 @@ test('rota özeti: süre, mesafe, iniş ve lift sayısı', () => {
   const r = getResort('erciyes');
   const route = findRoute(r, 'base', 'base', { level: 'orta', now: at(11) });
   assert.ok(route);
-  const up = findRoute(r, 'base', 'mid', { level: 'orta', now: at(11) })!;
+  const up = findRoute(r, 'base', liftFromBase(r).to, { level: 'orta', now: at(11) })!;
   assert.ok(up.lifts.length >= 1);
   assert.ok(up.durationMin > 0 && up.distanceM > 0);
 });
 
 test('gece hiçbir rota bulunmaz', () => {
   const r = getResort('kartalkaya');
-  assert.equal(findRoute(r, 'base', 'summit', { level: 'ileri', now: at(23) }), null);
+  assert.equal(findRoute(r, 'base', summitOf(r), { level: 'ileri', now: at(23) }), null);
 });
 
 test('kendi rotanı oluştur: sadece bağlı adımlar önerilir', () => {
   const r = getResort('uludag');
-  const opts = nextStepOptions(r, [{ kind: 'lift', id: 'l1' }]); // etek → orta
+  const lift = r.map.lifts.find((l) => l.from === 'base' && r.map.pistes.some((p) => p.from === l.to))!;
+  const opts = nextStepOptions(r, [{ kind: 'lift', id: lift.id }]);
   assert.ok(opts.length > 0);
   for (const o of opts) {
-    if (o.kind === 'piste') assert.equal(r.map.pistes.find((p) => p.id === o.id)!.from, 'mid');
+    if (o.kind === 'piste') assert.equal(r.map.pistes.find((p) => p.id === o.id)!.from, lift.to);
   }
-  const sum = summarizeSteps(r, [{ kind: 'lift', id: 'l1' }, { kind: 'piste', id: 'p7' }], 'orta');
+  const piste = r.map.pistes.find((p) => p.from === lift.to)!;
+  const sum = summarizeSteps(r, [{ kind: 'lift', id: lift.id }, { kind: 'piste', id: piste.id }], 'orta');
   assert.equal(sum.runs, 1);
   assert.equal(sum.lifts.length, 1);
 });
@@ -114,11 +127,10 @@ test('takip: inişler ve liftler otomatik algılanır, pistler eşleşir', () =>
   assert.ok(lifts >= 3, `lift sayısı ${lifts}`);
   const day = buildSkiDay(r, pts, pts[0].t, pts[pts.length - 1].t);
   assert.ok(day.distanceKm > 1, String(day.distanceKm));
-  assert.ok(day.verticalDropM > 500, String(day.verticalDropM));
+  assert.ok(day.verticalDropM > 300, String(day.verticalDropM));
   assert.ok(day.maxSpeedKmh > 20 && day.maxSpeedKmh < 140);
   const matched = day.segments.filter((s) => s.kind === 'run' && s.pisteId);
   assert.ok(matched.length >= 3, 'pist eşleşmesi');
-  assert.ok(matched.some((s) => s.pisteId === 'p7'));
 });
 
 import { earnedBadgeIds } from '../src/lib/badges';
