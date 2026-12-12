@@ -6,6 +6,8 @@ import { getResort } from '../data/resorts';
 import { getResortWeather } from '../lib/weather';
 import { processWeather } from '../services/weatherAlerts';
 import { loadJSON } from '../services/storage';
+import { appendLocations, LOCATION_TASK } from '../services/tracker';
+import type { LocationObject } from 'expo-location';
 
 export const WEATHER_TASK = 'karrota-weather-check';
 
@@ -19,6 +21,12 @@ TaskManager.defineTask(WEATHER_TASK, async () => {
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed;
   }
+});
+
+// Kayak takibi: konumlar arka planda toplu gelir ve parça parça kaydedilir
+TaskManager.defineTask<{ locations: LocationObject[] }>(LOCATION_TASK, async ({ data, error }) => {
+  if (error || !data) return;
+  await appendLocations(data.locations ?? []);
 });
 
 /** Sabah taze kar ve uyarılar için ~1 saatte bir hava kontrolü (işletim sistemi zamanlar) */

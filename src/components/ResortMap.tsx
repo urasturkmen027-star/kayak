@@ -113,20 +113,6 @@ function ResortMapInner({
       {/* Orman */}
       <Trees seed={resort.id} dark={isDark} />
 
-      {/* Gün içi kayıt izi */}
-      {tracks?.map((t, i) => (
-        <Path
-          key={`tr${i}`}
-          d={t.points.map((p, k) => `${k ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ')}
-          stroke={t.kind === 'run' ? '#1E88E5' : '#8A9AA6'}
-          strokeWidth={t.kind === 'run' ? 7 : 4}
-          strokeDasharray={t.kind === 'lift' ? '10 8' : undefined}
-          fill="none"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
-
       {/* Rota vurgusu (altta parlama) */}
       {pistes.filter((p) => hlPistes.has(p.id)).map((p) => (
         <Path key={`hl${p.id}`} d={pistePath(resort, p)} stroke={routeColor} strokeWidth={24} strokeOpacity={0.75} fill="none" strokeLinecap="round" />
@@ -137,6 +123,7 @@ function ResortMapInner({
       })}
 
       {/* Pistler */}
+      <G opacity={tracks?.length ? 0.4 : 1}>
       {pistes.map((p) => {
         const open = pisteIsOpen(p, resort, now);
         const col = open ? diffColors[p.difficulty] : c.closed;
@@ -168,7 +155,10 @@ function ResortMapInner({
         );
       })}
 
+      </G>
+
       {/* Liftler */}
+      <G opacity={tracks?.length ? 0.4 : 1}>
       {lifts.map((l) => {
         const open = liftIsOpen(l, resort, now);
         const [a, b] = liftPoints(resort, l);
@@ -200,6 +190,22 @@ function ResortMapInner({
           </G>
         );
       })}
+
+      </G>
+
+      {/* Gün içi kayıt izi */}
+      {tracks?.map((t, i) => (
+        <Path
+          key={`tr${i}`}
+          d={t.points.map((p, k) => `${k ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ')}
+          stroke={t.kind === 'run' ? '#1E88E5' : '#8A9AA6'}
+          strokeWidth={t.kind === 'run' ? 9 : 5}
+          strokeDasharray={t.kind === 'lift' ? '10 8' : undefined}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
 
       {/* İstasyonlar ve zirveler */}
       {nodes.map((n) => {

@@ -101,3 +101,22 @@ test('uyarılar: kuvvetli rüzgâr ve çığ riski', () => {
   assert.ok(warns.some((x) => x.kind === 'ruzgar'));
   assert.ok(warns.some((x) => x.kind === 'cig'));
 });
+
+import { simulateTrack, buildSkiDay, segmentTrack } from '../src/lib/tracking';
+
+test('takip: inişler ve liftler otomatik algılanır, pistler eşleşir', () => {
+  const r = getResort('uludag');
+  const pts = simulateTrack(r, 4, Date.UTC(2026, 11, 9, 8));
+  const segs = segmentTrack(pts);
+  const runs = segs.filter((s) => s.kind === 'run').length;
+  const lifts = segs.filter((s) => s.kind === 'lift').length;
+  assert.ok(runs >= 4, `iniş sayısı ${runs}`);
+  assert.ok(lifts >= 3, `lift sayısı ${lifts}`);
+  const day = buildSkiDay(r, pts, pts[0].t, pts[pts.length - 1].t);
+  assert.ok(day.distanceKm > 1, String(day.distanceKm));
+  assert.ok(day.verticalDropM > 500, String(day.verticalDropM));
+  assert.ok(day.maxSpeedKmh > 20 && day.maxSpeedKmh < 140);
+  const matched = day.segments.filter((s) => s.kind === 'run' && s.pisteId);
+  assert.ok(matched.length >= 3, 'pist eşleşmesi');
+  assert.ok(matched.some((s) => s.pisteId === 'p7'));
+});

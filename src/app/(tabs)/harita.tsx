@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Difficulty, Lift, MapNode, Piste, Poi, PoiType, RouteStep } from '../../types';
 import { useApp, useLevel, useTheme } from '../../state/AppContext';
@@ -17,6 +17,7 @@ import { findRoute, LEVEL_MAX, nextStepOptions, stepWarnings, summarizeSteps, ty
 import { nearestNode, nodeById } from '../../lib/mapGeometry';
 import { poiMeta, FOOD_TYPES } from '../../theme/colors';
 import { downloadResortOffline } from '../../services/offlineMap';
+import { showAlert } from '../../lib/dialog';
 
 type Selection = { kind: 'piste' | 'lift' | 'poi' | 'node'; id: string } | null;
 type Mode = 'browse' | 'route' | 'build' | 'saved';
@@ -133,7 +134,7 @@ export default function HaritaScreen() {
   const appendStep = (s: RouteStep) => {
     const opts = nextStepOptions(resort, buildSteps);
     if (!opts.some((o) => o.id === s.id && o.kind === s.kind)) {
-      Alert.alert('Bağlantı yok', 'Bu pist/lift bir önceki adımın bittiği noktadan başlamıyor. Bitiş noktasından başlayan bir pist veya lift seç.');
+      showAlert('Bağlantı yok', 'Bu pist/lift bir önceki adımın bittiği noktadan başlamıyor. Bitiş noktasından başlayan bir pist veya lift seç.');
       return;
     }
     setBuildSteps((prev) => [...prev, s]);
@@ -145,7 +146,7 @@ export default function HaritaScreen() {
     const d = (x: number, y: number) => Math.hypot(x - pos.x, y - pos.y);
     if (kind === 'lift') {
       const open = resort.map.lifts.filter((l) => liftIsOpen(l, resort, now));
-      if (!open.length) return Alert.alert('Açık lift yok', `Liftler ${resort.liftOpen} – ${resort.liftClose} arası çalışır.`);
+      if (!open.length) return showAlert('Açık lift yok', `Liftler ${resort.liftOpen} – ${resort.liftClose} arası çalışır.`);
       const best = open.map((l) => ({ l, n: nodeById(resort, l.from) })).sort((a, b) => d(a.n.x, a.n.y) - d(b.n.x, b.n.y))[0];
       setSelection({ kind: 'lift', id: best.l.id });
       centerOn(best.n.x, best.n.y);
@@ -154,7 +155,7 @@ export default function HaritaScreen() {
       return;
     }
     const cands = resort.map.pois.filter((p) => (kind === 'wc' ? p.type === 'tuvalet' : (p.type === 'restoran' || p.type === 'kafe' || p.type === 'bufe') && poiOpen(p, now).state !== 'closed'));
-    if (!cands.length) return Alert.alert('Bulunamadı', kind === 'food' ? 'Şu an açık restoran yok.' : 'Tuvalet bulunamadı.');
+    if (!cands.length) return showAlert('Bulunamadı', kind === 'food' ? 'Şu an açık restoran yok.' : 'Tuvalet bulunamadı.');
     const best = cands.sort((a, b) => d(a.x, a.y) - d(b.x, b.y))[0];
     centerOn(best.x, best.y);
     routeTo({ key: best.id, label: best.name, nodeId: best.nodeId, x: best.x, y: best.y, icon: poiMeta[best.type].icon });
@@ -166,7 +167,7 @@ export default function HaritaScreen() {
     try {
       const r = await downloadResortOffline(resort, (p) => setDownloading(p.percent));
       updateSettings({ offlineMaps: Array.from(new Set([...settings.offlineMaps, resort.id])) });
-      Alert.alert('Çevrimdışı hazır', `${resort.name} haritası, mekân bilgileri ve hava özeti cihaza kaydedildi.${r.mapbox ? ' Arazi haritası da indirildi.' : ''}`);
+      showAlert('Çevrimdışı hazır', `${resort.name} haritası, mekân bilgileri ve hava özeti cihaza kaydedildi.${r.mapbox ? ' Arazi haritası da indirildi.' : ''}`);
     } finally {
       setDownloading(null);
     }
@@ -305,7 +306,7 @@ export default function HaritaScreen() {
                 onSave={() => {
                   if (!result) return;
                   const r = saveCurrentRoute(result.steps, `${from?.label ?? ''} → ${to?.label ?? ''}`);
-                  Alert.alert('Kaydedildi', `"${r.name}" kayıtlı rotalarına eklendi.`);
+                  showAlert('Kaydedildi', `"${r.name}" kayıtlı rotalarına eklendi.`);
                 }}
                 onClose={() => {
                   setMode('browse');
@@ -326,11 +327,11 @@ export default function HaritaScreen() {
                 onClear={() => setBuildSteps([])}
                 onSave={() => {
                   const r = saveCurrentRoute(buildSteps, routeName);
-                  Alert.alert('Kaydedildi', `"${r.name}" kayıtlı rotalarına eklendi.`);
+                  showAlert('Kaydedildi', `"${r.name}" kayıtlı rotalarına eklendi.`);
                 }}
                 onShare={() => {
                   saveCurrentRoute(buildSteps, routeName, true);
-                  Alert.alert('Paylaşıldı', 'Rota grubuna gönderildi.');
+                  showAlert('Paylaşıldı', 'Rota grubuna gönderildi.');
                 }}
                 onClose={() => setMode('browse')}
                 hasGroup={false}
