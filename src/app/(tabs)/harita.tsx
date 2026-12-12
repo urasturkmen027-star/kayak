@@ -11,6 +11,8 @@ import { ResortPickerModal, SelectModal } from '../../components/SelectModal';
 import { RouteBuilder, RoutePlanner, SavedRoutesList, type Place } from '../../components/RoutePanels';
 import { Button, Chip, ChipRow, Row, T } from '../../components/ui';
 import { useNow } from '../../hooks/useNow';
+import { useLiveStatus } from '../../hooks/useLiveStatus';
+
 import { useUserLocation } from '../../hooks/useUserLocation';
 import { liftIsOpen, poiOpen } from '../../lib/hours';
 import { findRoute, LEVEL_MAX, nextStepOptions, stepWarnings, summarizeSteps, type RouteResult } from '../../lib/routing';
@@ -35,6 +37,7 @@ export default function HaritaScreen() {
   const { width } = useWindowDimensions();
   const resort = getResort(settings.selectedResortId);
   const { pos } = useUserLocation(resort, true, settings.batterySaver);
+  useLiveStatus(resort);
 
   const [zoom, setZoom] = useState(1.6);
   const [filter, setFilter] = useState<Set<PoiType>>(new Set());

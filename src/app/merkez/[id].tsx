@@ -8,6 +8,8 @@ import { WeatherMiniCard } from '../../components/WeatherParts';
 import { useResortWeather } from '../../hooks/useResortWeather';
 import { REPORT_FADE_MS, REPORT_META, useReports } from '../../hooks/useReports';
 import { useNow } from '../../hooks/useNow';
+import { useLiveStatus } from '../../hooks/useLiveStatus';
+
 import { resortStatus } from '../../lib/resortStatus';
 import { formatClock, liftIsOpen, pisteIsOpen, poiOpen, timeAgo } from '../../lib/hours';
 import { difficultyShort, FOOD_TYPES, poiMeta } from '../../theme/colors';
@@ -21,6 +23,7 @@ export default function MerkezScreen() {
   const { c, diffColors } = useTheme();
   const now = useNow(30000);
   const { data } = useResortWeather(resort);
+  useLiveStatus(resort);
   const { reports, add, confirm } = useReports(resort.id);
   const st = resortStatus(resort, now);
   const isFav = settings.favoriteResortId === resort.id;

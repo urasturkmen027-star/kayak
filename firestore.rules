@@ -1,0 +1,43 @@
+rules_version = '2';
+// KarRota Firestore güvenlik kuralları (Firebase konsolunda yayınlayın)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if isMe(uid);
+    }
+    match /leaderboard/{uid} {
+      allow read: if signedIn();
+      allow write: if isMe(uid);
+    }
+    match /reports/{resortId}/items/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.confirmedBy == [request.auth.uid];
+      // Onay: sadece sayaç +1 ve kendini listeye ekleme
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmations', 'confirmedBy'])
+        && request.resource.data.confirmations == resource.data.confirmations + 1;
+    }
+    match /groups/{code} {
+      function isMember() { return signedIn() && exists(/databases/$(database)/documents/groups/$(code)/members/$(request.auth.uid)); }
+      allow read: if signedIn();          // koda sahip olan katılmadan önce grubu doğrulayabilir
+      allow create: if signedIn();
+      allow update: if isMember();
+      match /members/{uid} {
+        allow read: if isMember();
+        allow write: if isMe(uid);
+      }
+      match /messages/{id} {
+        allow read: if isMember();
+        allow create: if isMember() && (request.resource.data.uid == request.auth.uid || request.resource.data.uid == 'system');
+      }
+      match /routes/{id} {
+        allow read: if isMember();
+        allow write: if isMember();
+      }
+    }
+  }
+}

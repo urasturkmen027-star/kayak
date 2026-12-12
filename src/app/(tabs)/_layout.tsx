@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, View } from 'react-native';
 import { useApp } from '../../state/AppContext';
+import { BatteryBanner } from '../../components/BatteryBanner';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -26,6 +27,7 @@ export default function TabsLayout() {
     );
   if (!profile) return <Redirect href="/giris" />;
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -46,5 +48,7 @@ export default function TabsLayout() {
         />
       ))}
     </Tabs>
+    <BatteryBanner />
+    </View>
   );
 }
