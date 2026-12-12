@@ -1,0 +1,50 @@
+import React from 'react';
+import { Redirect } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
+import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, View } from 'react-native';
+import { useApp } from '../../state/AppContext';
+
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+const TABS: { name: string; title: string; icon: IconName }[] = [
+  { name: 'harita', title: 'Harita', icon: 'map' },
+  { name: 'takip', title: 'Takip', icon: 'speedometer' },
+  { name: 'pistler', title: 'Pistler', icon: 'snow' },
+  { name: 'hava', title: 'Hava', icon: 'partly-sunny' },
+  { name: 'grup', title: 'Grup', icon: 'people' },
+  { name: 'ogren', title: 'Öğren', icon: 'school' },
+];
+
+export default function TabsLayout() {
+  const { ready, profile, palette } = useApp();
+  if (!ready)
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.bg }}>
+        <ActivityIndicator size="large" color={palette.primary} />
+      </View>
+    );
+  if (!profile) return <Redirect href="/giris" />;
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: palette.primary,
+        tabBarInactiveTintColor: palette.textMuted,
+        tabBarStyle: { backgroundColor: palette.tabBar, borderTopColor: palette.border, borderTopWidth: 1.5, height: 72, paddingTop: 6 },
+        tabBarLabelStyle: { fontSize: 13, fontWeight: '800' },
+      }}
+    >
+      {TABS.map((t) => (
+        <Tabs.Screen
+          key={t.name}
+          name={t.name}
+          options={{
+            title: t.title,
+            tabBarIcon: ({ color, size }) => <Ionicons name={t.icon} color={color as string} size={size + 4} />,
+          }}
+        />
+      ))}
+    </Tabs>
+  );
+}
